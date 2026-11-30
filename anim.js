@@ -75,6 +75,26 @@ const ANIM = (() => {
     steps: ['İlk 5 dakika yavaş tempoda yürüyerek ısın.', 'Hızı, konuşabildiğin ama şarkı söyleyemeyeceğin tempoya çıkar.', 'Eğim ekleyerek yürümek eklemlere daha dosttur.', 'Son 5 dakika tempoyu düşürerek soğu.'],
     tips: ['Bant tutamaçlarına asılarak yürüme.', 'Bisiklet ya da eliptik de olur.'] });
 
+  // kütüphane bilgileri: kas grubu ve programda saklanan (İngilizce) ad
+  const META = {
+    inclineDB: ['Göğüs', 'Incline Dumbbell Press'], machineChest: ['Göğüs', 'Machine Chest Press'], declinePress: ['Göğüs', 'Machine Decline Chest Press'],
+    pecDeck: ['Göğüs', 'Machine Fly (Pec Deck)'], lateralRaise: ['Omuz', 'Dumbbell Lateral Raise'], uprightRow: ['Omuz', 'EZ Bar Upright Row'],
+    facePull: ['Omuz', 'Face Pull'], deadlift: ['Sırt', 'Deadlift'], seatedRow: ['Sırt', 'Wide Grip Seated Cable Row'], latPulldown: ['Sırt', 'Wide Grip Lat Pulldown'],
+    straightArm: ['Sırt', 'Straight Arm Cable Pulldown'], altCurl: ['Biceps', 'Alternating Dumbbell Biceps Curl'], cableCurl: ['Biceps', 'Cable Biceps Curl'],
+    bayesian: ['Biceps', 'Single Arm Bayesian Cable Curl'], legExt: ['Bacak', 'Leg Extension'], hackSquat: ['Bacak', 'Hack Squat'], legPress: ['Bacak', 'Horizontal Leg Press'],
+    calfRaise: ['Bacak', 'Machine Calf Raise'], pushdown: ['Triceps', 'Triceps Pushdown'], overheadExt: ['Triceps', 'Overhead Cable Triceps Extension'],
+    dips: ['Triceps', 'Dips (Parallel Bar)'], cardio: ['Kardiyo', 'Kardiyo'],
+  };
+  for (const [id, [group, en]] of Object.entries(META)) Object.assign(D[id], { group, en, color: true });
+
+  // ek kütüphane (Everkinetic çizimleri, CC BY-SA 4.0) — library.js içinde LIB_EXTRA tanımlıysa eklenir
+  const EK = 'https://raw.githubusercontent.com/everkinetic/data/main/';
+  for (const x of (typeof LIB_EXTRA !== 'undefined' ? LIB_EXTRA : [])) {
+    const img = x.svg === false && x.web ? [EK + 'src/images-web/' + x.web + '-1.png', EK + 'src/images-web/' + x.web + '-2.png'] : [EK + 'dist/svg/' + x.ek + '-relaxation.svg', EK + 'dist/svg/' + x.ek + '-tension.svg'];
+    D['ek' + x.ek] = { id: 'ek' + x.ek, img, name: x.tr, en: x.en, group: x.group, muscles: x.muscles, steps: x.steps, tips: x.tips, credit: true };
+  }
+  const GROUPS = ['Göğüs', 'Omuz', 'Sırt', 'Biceps', 'Triceps', 'Bacak', 'Karın', 'Kardiyo'];
+
   const MATCH = [
     ['incline dumbbell press', 'inclineDB'], ['decline', 'declinePress'], ['machine chest press', 'machineChest'],
     ['pec deck', 'pecDeck'], ['machine fly', 'pecDeck'], ['lateral raise', 'lateralRaise'], ['upright row', 'uprightRow'], ['face pull', 'facePull'],
@@ -83,19 +103,24 @@ const ANIM = (() => {
     ['leg extension', 'legExt'], ['hack squat', 'hackSquat'], ['leg press', 'legPress'], ['calf raise', 'calfRaise'],
     ['pushdown', 'pushdown'], ['overhead', 'overheadExt'], ['dips', 'dips'], ['dip', 'dips'], ['kardiyo', 'cardio'],
   ];
+  const norm = s => String(s || '').toLocaleLowerCase('tr').replace(/ı/g, 'i').trim();
   function find(name) {
-    const n = String(name || '').toLocaleLowerCase('tr').replace(/ı/g, 'i');
+    const n = norm(name);
+    for (const d of Object.values(D)) if (norm(d.en) === n || norm(d.name) === n) return d;
     for (const [k, id] of MATCH) if (n.includes(k)) return D[id];
     return null;
   }
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>';
-  // liste küçük resmi: bitiş karesi
-  const thumb = d => d && d.img ? `<img src="${d.img[d.img.length - 1]}" alt="" loading="lazy">` : `<span class="noimg">${ICON}</span>`;
+  // küçük resim: bitiş karesi; "live" ise üzerine gelince/dokununca iki kare sırayla oynar
+  const thumb = (d, live) => d && d.img
+    ? (live && d.img.length > 1 ? `<img src="${d.img[0]}" alt="" loading="lazy"><img src="${d.img[1]}" alt="" loading="lazy" class="f2">` : `<img src="${d.img[d.img.length - 1]}" alt="" loading="lazy">`)
+    : `<span class="noimg">${ICON}</span>`;
+  const CREDIT = 'Çizim: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> (Greg Priday), <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.tr" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
   // büyük sahne: başlangıç ve bitiş kareleri üst üste, CSS ile sırayla görünür
   const anim = d => d && d.img && d.img.length > 1;
   const stage = d => anim(d)
     ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}: başlangıç pozisyonu"><img src="${d.img[1]}" alt="${d.name}: bitiş pozisyonu" class="f2"></div><div class="phase"><span class="p1">Başlangıç</span><span class="p2">Bitiş</span></div>`
     : d.img ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}"></div>`
     : `<div class="noimg big">${ICON}<div>Bu hareket için görsel yok</div></div>`;
-  return { D, find, thumb, stage, anim, list: () => Object.values(D) };
+  return { D, find, thumb, stage, anim, GROUPS, CREDIT, list: () => Object.values(D) };
 })();
