@@ -1,5 +1,5 @@
 // FitPlan servis çalışanı: çevrimdışı çalışma + bildirime tıklayınca uygulamayı açma
-const CACHE = 'fitplan-v10';
+const CACHE = 'fitplan-v11';
 const IMG_CACHE = 'fitplan-img-v1';
 const FILES = ['./', 'index.html', 'styles.css', 'library.js', 'anim.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
