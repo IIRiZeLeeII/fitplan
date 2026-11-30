@@ -151,9 +151,8 @@ let cardioTimer = null;
 
 function moveRow(name, i, color) {
   const d = ANIM.find(name);
-  const thumb = d ? ANIM.svg(d, d.dur / 1000) : '';
   return `<button class="move" data-act="move" data-name="${esc(name)}" style="--day:${color}">
-    <div class="thumb">${thumb}<span class="n">${i + 1}</span></div>
+    <div class="thumb">${ANIM.thumb(d)}<span class="n">${i + 1}</span></div>
     <div class="grow"><div class="mt">${esc(d ? d.name : name)}</div><div class="ms">${esc(d ? d.muscles : name)}</div></div>
     <span class="play">${I.play}</span></button>`;
 }
@@ -246,17 +245,18 @@ function openMove(name) {
     return;
   }
   openSheet(`<div class="grab"></div>
-    <div class="stage" id="stage">${ANIM.svg(d, 0)}<span class="hint">Durdurmak için dokun</span></div>
-    <div class="row between" style="margin:14px 0 6px"><h2 style="margin:0">${esc(d.name)}</h2><button class="btn sm" data-act="slow" id="slowBtn">Yavaş</button></div>
+    <div class="stage" id="stage">${ANIM.stage(d)}${d.img ? '<span class="hint">Durdurmak için dokun</span>' : ''}</div>
+    ${d.img ? `<div class="credit">${ANIM.CREDIT}</div>` : ''}
+    <div class="row between" style="margin:12px 0 6px"><h2 style="margin:0">${esc(d.name)}</h2>${d.img ? '<button class="btn sm" data-act="slow">Yavaş</button>' : ''}</div>
     <div class="muted small" style="margin-bottom:10px">${esc(name)}</div>
     <div style="margin-bottom:10px">${d.muscles.split(',').map(m => `<span class="tag">${esc(m.trim())}</span>`).join('')}</div>
+    ${d.note ? `<div class="note" style="margin-bottom:14px">${esc(d.note)}</div>` : ''}
+    ${d.img ? '' : `<a class="btn block primary" style="margin-bottom:16px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı izle</a>`}
     <h3 style="margin-top:6px">Nasıl yapılır</h3>
     <ol class="steps">${d.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     <div class="tips"><b>Dikkat</b><ul>${d.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
-    <a class="btn block" style="margin-top:14px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı YouTube'da ara</a>
+    ${d.img ? `<a class="btn block" style="margin-top:14px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı YouTube'da ara</a>` : ''}
     <button class="btn block ghost" data-act="close" style="margin-top:4px">Kapat</button>`);
-  const stage = $('#stage');
-  openMove.player = ANIM.play(stage.querySelector('svg'), d);
 }
 
 // ---------- Bluetooth nabız ----------
@@ -531,6 +531,7 @@ function renderSettings(v) {
     <div class="grid2"><button class="btn" data-act="export">Yedek indir</button><label class="btn">Yedek yükle<input type="file" accept="application/json" id="importFile" hidden></label></div>
     <button class="btn block danger" style="margin-top:10px" data-act="reset">Programı varsayılana döndür</button>
   </section>
+  <section class="card"><h2>Kaynaklar</h2><p class="muted small" style="margin:0">${ANIM.CREDIT}. Görseller everkinetic.com projesinden alınmıştır, değiştirilmeden gösterilir.</p></section>
   <button class="btn block ghost" data-act="gotab" data-tab="today">‹ Geri</button>`;
   $$('[data-prof]', v).forEach(el => el.addEventListener('change', () => { const f = el.dataset.prof; S.profile[f] = (f === 'sex' || f === 'goal') ? el.value : num(el.value); save(); render(); }));
   $('#remindTime').addEventListener('change', e => { S.settings.remindTime = e.target.value; save(); scheduleReminder(); toast('Hatırlatma saati kaydedildi'); });
@@ -598,11 +599,11 @@ $('#sheetBg').addEventListener('click', closeSheet);
 // ---------- olaylar ----------
 document.addEventListener('click', async e => {
   const stage = e.target.closest('#stage');
-  if (stage && openMove.player) {
-    const p = openMove.player; p.playing = !p.playing;
+  if (stage && $('.frames', stage)) {
+    const paused = stage.classList.toggle('is-paused');
     stage.querySelector('.paused')?.remove();
-    if (!p.playing) stage.insertAdjacentHTML('beforeend', `<div class="paused"><span>${I.play}</span></div>`);
-    $('.hint', stage).textContent = p.playing ? 'Durdurmak için dokun' : 'Oynatmak için dokun';
+    if (paused) stage.insertAdjacentHTML('beforeend', `<div class="paused"><span>${I.play}</span></div>`);
+    $('.hint', stage).textContent = paused ? 'Oynatmak için dokun' : 'Durdurmak için dokun';
     return;
   }
   const t = e.target.closest('[data-act], [data-tab]'); if (!t) return;
@@ -612,7 +613,7 @@ document.addEventListener('click', async e => {
     case 'gotab': closeSheet(); go(t.dataset.tab); break;
     case 'close': closeSheet(); break;
     case 'move': openMove(t.dataset.name); break;
-    case 'slow': { const p = openMove.player; if (!p) break; p.speed = p.speed === 1 ? 0.45 : 1; t.textContent = p.speed === 1 ? 'Yavaş' : 'Normal hız'; t.classList.toggle('primary', p.speed !== 1); break; }
+    case 'slow': { const st = $('#stage'); if (!st) break; const slow = st.classList.toggle('is-slow'); t.textContent = slow ? 'Normal hız' : 'Yavaş'; t.classList.toggle('primary', slow); break; }
     case 'mark': { const l = dayLog(k, true); l.status = l.status === t.dataset.v ? null : t.dataset.v; save(); render(); if (l.status === 'done') { vibrate(60); toast('Kaydedildi, iyi iş!'); } break; }
     case 'markday': { const l = dayLog(t.dataset.k, true); l.status = t.dataset.v || null; save(); closeSheet(); render(); break; }
     case 'cardio': toggleCardio(); break;
