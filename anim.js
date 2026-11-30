@@ -86,6 +86,9 @@ const ANIM = (() => {
     dips: ['Triceps', 'Dips (Parallel Bar)'], cardio: ['Kardiyo', 'Kardiyo'],
   };
   for (const [id, [group, en]] of Object.entries(META)) Object.assign(D[id], { group, en, color: true });
+  // 3D döngü videoları (Blender'da üretildi): video/<id>.mp4 ve .webm
+  const VIDEO = ['machineChest'];
+  for (const id of VIDEO) if (D[id]) D[id].video = 'video/' + id;
 
   // ek kütüphane (Everkinetic çizimleri, CC BY-SA 4.0) — library.js içinde LIB_EXTRA tanımlıysa eklenir
   const EK = 'https://raw.githubusercontent.com/everkinetic/data/main/';
@@ -117,8 +120,10 @@ const ANIM = (() => {
     : `<span class="noimg">${ICON}</span>`;
   const CREDIT = 'Çizim: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> (Greg Priday), <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.tr" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
   // büyük sahne: başlangıç ve bitiş kareleri üst üste, CSS ile sırayla görünür
-  const anim = d => d && d.img && d.img.length > 1;
-  const stage = d => anim(d)
+  const anim = d => d && (d.video || (d.img && d.img.length > 1));
+  const stage = d => d.video
+    ? `<video class="vid" autoplay loop muted playsinline preload="auto" poster="${d.video}.jpg"><source src="${d.video}.webm" type="video/webm"><source src="${d.video}.mp4" type="video/mp4"></video><div class="phase"><span class="p3">3D animasyon</span></div>`
+    : anim(d)
     ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}: başlangıç pozisyonu"><img src="${d.img[1]}" alt="${d.name}: bitiş pozisyonu" class="f2"></div><div class="phase"><span class="p1">Başlangıç</span><span class="p2">Bitiş</span></div>`
     : d.img ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}"></div>`
     : `<div class="noimg big">${ICON}<div>Bu hareket için görsel yok</div></div>`;
