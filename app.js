@@ -688,8 +688,9 @@ $('#sheetBg').addEventListener('click', closeSheet);
 // ---------- olaylar ----------
 document.addEventListener('click', async e => {
   const stage = e.target.closest('#stage');
-  if (stage && $('.f2', stage)) {
+  if (stage && ($('.f2', stage) || $('video', stage))) {
     const paused = stage.classList.toggle('is-paused');
+    const v = $('video', stage); if (v) { paused ? v.pause() : v.play(); }
     stage.querySelector('.paused')?.remove();
     if (paused) stage.insertAdjacentHTML('beforeend', `<div class="paused"><span>${I.play}</span></div>`);
     $('.hint', stage).textContent = paused ? 'Oynatmak için dokun' : 'Durdurmak için dokun';
@@ -702,7 +703,7 @@ document.addEventListener('click', async e => {
     case 'gotab': closeSheet(); go(t.dataset.tab); break;
     case 'close': closeSheet(); break;
     case 'move': openMove(t.dataset.name); break;
-    case 'slow': { const st = $('#stage'); if (!st) break; const slow = st.classList.toggle('is-slow'); t.textContent = slow ? 'Normal hız' : 'Yavaş'; t.classList.toggle('primary', slow); break; }
+    case 'slow': { const st = $('#stage'); if (!st) break; const slow = st.classList.toggle('is-slow'); const v = $('video', st); if (v) v.playbackRate = slow ? 0.5 : 1; t.textContent = slow ? 'Normal hız' : 'Yavaş'; t.classList.toggle('primary', slow); break; }
     case 'mark': { const l = dayLog(k, true); l.status = l.status === t.dataset.v ? null : t.dataset.v; save(); render(); if (l.status === 'done') { vibrate(60); toast('Kaydedildi, iyi iş!'); } break; }
     case 'markday': { const l = dayLog(t.dataset.k, true); l.status = t.dataset.v || null; save(); closeSheet(); render(); break; }
     case 'cardio': toggleCardio(); break;
