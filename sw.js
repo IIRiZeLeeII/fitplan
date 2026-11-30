@@ -1,5 +1,5 @@
 // FitPlan servis çalışanı: çevrimdışı çalışma + bildirime tıklayınca uygulamayı açma
-const CACHE = 'fitplan-v5';
+const CACHE = 'fitplan-v6';
 const IMG_CACHE = 'fitplan-img-v1';
 const FILES = ['./', 'index.html', 'styles.css', 'library.js', 'anim.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
@@ -17,8 +17,8 @@ self.addEventListener('fetch', e => {
     e.respondWith(caches.open(IMG_CACHE).then(c => c.match(e.request).then(hit => hit || fetch(e.request).then(res => { if (res.ok || res.type === 'opaque') c.put(e.request, res.clone()); return res; }))));
     return;
   }
-  // uygulama dosyaları: önce ağ, olmazsa önbellek
-  if (url.origin !== location.origin) return;
+  // uygulama dosyaları: önce ağ, olmazsa önbellek (videolar parça parça istendiği için tarayıcıya bırakılır)
+  if (url.origin !== location.origin || /\.(mp4|webm)$/.test(url.pathname)) return;
   e.respondWith(
     fetch(e.request).then(res => {
       const copy = res.clone();
