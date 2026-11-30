@@ -87,7 +87,7 @@ const ANIM = (() => {
   };
   for (const [id, [group, en]] of Object.entries(META)) Object.assign(D[id], { group, en, color: true });
   // 3D döngü videoları (Blender'da üretildi): video/<id>.mp4 ve .webm
-  const VIDEO = ['machineChest', 'inclineDB', 'declinePress', 'pecDeck', 'lateralRaise', 'uprightRow', 'facePull', 'deadlift', 'seatedRow'];
+  const VIDEO = ['machineChest', 'inclineDB', 'declinePress', 'pecDeck', 'lateralRaise', 'uprightRow', 'facePull', 'deadlift', 'seatedRow', 'latPulldown', 'straightArm', 'altCurl', 'cableCurl'];
   for (const id of VIDEO) if (D[id]) D[id].video = 'video/' + id;
 
   // ek kütüphane (Everkinetic çizimleri, CC BY-SA 4.0) — library.js içinde LIB_EXTRA tanımlıysa eklenir
