@@ -23,21 +23,21 @@ const DEFAULT_PROGRAM = {
   0: { title: 'Dinlenme', type: 'rest', minutes: 0, exercises: [] },
 };
 
-// porsiyon başına yaklaşık değerler: [ad, kcal, protein g]
+// porsiyon başına yaklaşık değerler: [ad, kcal, protein g, karbonhidrat g]
 const FOODS = [
-  ['Yumurta (1 adet)', 75, 6], ['Yumurta beyazı (1)', 17, 4], ['Beyaz peynir (30 g)', 80, 5],
-  ['Kaşar peyniri (30 g)', 110, 7], ['Lor peyniri (100 g)', 90, 12], ['Yoğurt (200 g)', 120, 7],
-  ['Süzme yoğurt (150 g)', 150, 15], ['Süt (1 bardak)', 120, 7], ['Ayran (1 bardak)', 75, 4],
-  ['Tam buğday ekmek (1 dilim)', 70, 3], ['Beyaz ekmek (1 dilim)', 80, 2.5], ['Yulaf (50 g)', 190, 7],
-  ['Pirinç pilavı (1 porsiyon)', 260, 5], ['Bulgur pilavı (1 porsiyon)', 200, 6], ['Makarna (1 porsiyon)', 300, 10],
-  ['Tavuk göğsü ızgara (150 g)', 250, 46], ['Köfte (4 adet)', 300, 22], ['Kırmızı et ızgara (150 g)', 330, 38],
-  ['Ton balığı (1 kutu)', 180, 38], ['Somon (150 g)', 310, 32], ['Kuru fasulye (1 porsiyon)', 280, 15],
-  ['Mercimek çorbası (1 kase)', 180, 9], ['Nohut yemeği (1 porsiyon)', 270, 13], ['Zeytinyağlı sebze (1 porsiyon)', 160, 3],
-  ['Salata (yağlı)', 120, 2], ['Muz (1 orta)', 105, 1.3], ['Elma (1 orta)', 95, 0.5],
-  ['Ceviz (30 g)', 195, 4.5], ['Badem (30 g)', 175, 6], ['Fıstık ezmesi (1 yk)', 95, 4],
-  ['Protein tozu (1 ölçek)', 120, 24], ['Zeytin (10 adet)', 50, 0.4], ['Bal (1 tk)', 64, 0],
-  ['Döner dürüm', 650, 30], ['Lahmacun (1 adet)', 280, 12], ['Simit (1 adet)', 320, 10],
-  ['Kola (330 ml)', 140, 0], ['Türk kahvesi (şekersiz)', 5, 0],
+  ['Yumurta (1 adet)', 75, 6, 0.6], ['Yumurta beyazı (1)', 17, 4, 0.2], ['Beyaz peynir (30 g)', 80, 5, 0.5],
+  ['Kaşar peyniri (30 g)', 110, 7, 0.4], ['Lor peyniri (100 g)', 90, 12, 3], ['Yoğurt (200 g)', 120, 7, 9],
+  ['Süzme yoğurt (150 g)', 150, 15, 6], ['Süt (1 bardak)', 120, 7, 10], ['Ayran (1 bardak)', 75, 4, 5],
+  ['Tam buğday ekmek (1 dilim)', 70, 3, 12], ['Beyaz ekmek (1 dilim)', 80, 2.5, 15], ['Yulaf (50 g)', 190, 7, 33],
+  ['Pirinç pilavı (1 porsiyon)', 260, 5, 52], ['Bulgur pilavı (1 porsiyon)', 200, 6, 38], ['Makarna (1 porsiyon)', 300, 10, 58],
+  ['Tavuk göğsü ızgara (150 g)', 250, 46, 0], ['Köfte (4 adet)', 300, 22, 6], ['Kırmızı et ızgara (150 g)', 330, 38, 0],
+  ['Ton balığı (1 kutu)', 180, 38, 0], ['Somon (150 g)', 310, 32, 0], ['Kuru fasulye (1 porsiyon)', 280, 15, 40],
+  ['Mercimek çorbası (1 kase)', 180, 9, 27], ['Nohut yemeği (1 porsiyon)', 270, 13, 38], ['Zeytinyağlı sebze (1 porsiyon)', 160, 3, 14],
+  ['Salata (yağlı)', 120, 2, 8], ['Muz (1 orta)', 105, 1.3, 27], ['Elma (1 orta)', 95, 0.5, 25],
+  ['Ceviz (30 g)', 195, 4.5, 4], ['Badem (30 g)', 175, 6, 6], ['Fıstık ezmesi (1 yk)', 95, 4, 3],
+  ['Protein tozu (1 ölçek)', 120, 24, 3], ['Zeytin (10 adet)', 50, 0.4, 1], ['Bal (1 tk)', 64, 0, 17],
+  ['Döner dürüm', 650, 30, 60], ['Lahmacun (1 adet)', 280, 12, 35], ['Simit (1 adet)', 320, 10, 58],
+  ['Patates haşlama (1 orta)', 130, 3, 30], ['Kola (330 ml)', 140, 0, 35], ['Türk kahvesi (şekersiz)', 5, 0, 1],
 ];
 
 // ---------- simgeler ----------
@@ -127,6 +127,9 @@ function burnedFor(k) {
 }
 const intakeFor = k => (S.log[k]?.food || []).reduce((a, f) => a + num(f.kcal), 0);
 const proteinFor = k => (S.log[k]?.food || []).reduce((a, f) => a + num(f.p), 0);
+const carbFor = k => (S.log[k]?.food || []).reduce((a, f) => a + num(f.c), 0);
+// karbonhidrat hedefi: günlük kalorinin yaklaşık %45'i (1 g = 4 kcal)
+const carbTarget = (burned = 0) => (targetKcal() + burned) * 0.45 / 4;
 
 // ---------- yönlendirme ----------
 let TAB = 'today';
@@ -245,17 +248,14 @@ function openMove(name) {
     return;
   }
   openSheet(`<div class="grab"></div>
-    <div class="stage" id="stage">${ANIM.stage(d)}${d.img ? '<span class="hint">Durdurmak için dokun</span>' : ''}</div>
-    ${d.img ? `<div class="credit">${ANIM.CREDIT}</div>` : ''}
-    <div class="row between" style="margin:12px 0 6px"><h2 style="margin:0">${esc(d.name)}</h2>${d.img ? '<button class="btn sm" data-act="slow">Yavaş</button>' : ''}</div>
+    <div class="stage" id="stage">${ANIM.stage(d)}${ANIM.anim(d) ? '<span class="hint">Durdurmak için dokun</span>' : ''}</div>
+    <div class="row between" style="margin:14px 0 6px"><h2 style="margin:0">${esc(d.name)}</h2>${ANIM.anim(d) ? '<button class="btn sm" data-act="slow">Yavaş</button>' : ''}</div>
     <div class="muted small" style="margin-bottom:10px">${esc(name)}</div>
     <div style="margin-bottom:10px">${d.muscles.split(',').map(m => `<span class="tag">${esc(m.trim())}</span>`).join('')}</div>
-    ${d.note ? `<div class="note" style="margin-bottom:14px">${esc(d.note)}</div>` : ''}
-    ${d.img ? '' : `<a class="btn block primary" style="margin-bottom:16px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı izle</a>`}
     <h3 style="margin-top:6px">Nasıl yapılır</h3>
     <ol class="steps">${d.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     <div class="tips"><b>Dikkat</b><ul>${d.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
-    ${d.img ? `<a class="btn block" style="margin-top:14px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı YouTube'da ara</a>` : ''}
+    <a class="btn block" style="margin-top:14px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı YouTube'da ara</a>
     <button class="btn block ghost" data-act="close" style="margin-top:4px">Kapat</button>`);
 }
 
@@ -348,17 +348,25 @@ function renderFood(v) {
     <div class="row between" style="align-items:flex-end"><div><div class="muted small" style="font-weight:600">Alınan / hedef</div><div style="font-size:28px;font-weight:800;letter-spacing:-.02em">${fmt(intake)} <span class="muted" style="font-size:15px;font-weight:600">/ ${fmt(goal)} kcal</span></div></div>
       <div style="text-align:right"><div class="muted small" style="font-weight:600">Kalan</div><div style="font-size:22px;font-weight:800;color:${over ? 'var(--bad)' : 'var(--ok)'}">${fmt(goal - intake)}</div></div></div>
     <div class="bar ${over ? 'bad' : ''}" style="margin:12px 0 8px;--day:var(--ok)"><i style="width:${Math.min(100, intake / goal * 100)}%"></i></div>
-    <div class="row between tiny muted" style="font-weight:600"><span>Günlük ${fmt(target)} + antrenman ${fmt(burned)}</span><span>Protein ${fmt(proteinFor(k))} / ${fmt(proteinTarget())} g</span></div>
+    <div class="tiny muted" style="font-weight:600">Günlük ${fmt(target)} + antrenman ${fmt(burned)} kcal</div>
+  </section>
+  <section class="grid2" style="margin-bottom:14px">
+    ${macroBox('Protein', proteinFor(k), proteinTarget(), '#db2777')}
+    ${macroBox('Karbonhidrat', carbFor(k), carbTarget(burned), '#d97706')}
   </section>
   <section class="card"><h3>Yemek ekle</h3>
     <input id="foodSearch" placeholder="Ara: yumurta, tavuk, pilav…" autocomplete="off">
     <div class="chips" id="foodChips" style="margin:12px 0"></div>
     <details><summary class="muted small" style="font-weight:600">Listede yoksa elle ekle</summary>
-    <div class="grid3" style="margin-top:10px"><input id="fName" placeholder="Yemek"><input id="fKcal" inputmode="numeric" placeholder="kcal"><input id="fP" inputmode="decimal" placeholder="protein g"></div>
+    <input id="fName" placeholder="Yemek adı" style="margin-top:10px">
+    <div class="grid3" style="margin-top:8px"><input id="fKcal" inputmode="numeric" placeholder="kcal"><input id="fP" inputmode="decimal" placeholder="protein g"><input id="fC" inputmode="decimal" placeholder="karb. g"></div>
     <button class="btn block primary" style="margin-top:8px" data-act="addcustom">Ekle</button></details>
   </section>
   <section class="card"><h3>Günün öğünleri</h3>
-    ${(l.food || []).length ? l.food.map((f, i) => `<div class="li"><div class="grow"><div style="font-weight:600">${esc(f.n)}</div><div class="muted tiny">${fmt(f.p || 0)} g protein</div></div><b>${fmt(f.kcal)}</b><button class="x" data-act="delfood" data-i="${i}" aria-label="Sil">×</button></div>`).join('') : '<div class="muted small">Henüz bir şey eklenmedi.</div>'}
+    ${(l.food || []).length ? `<div class="li tiny muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em"><span class="grow">Yemek</span><span class="mc">Prot.</span><span class="mc">Karb.</span><span class="mc">kcal</span><span style="width:30px"></span></div>` +
+      l.food.map((f, i) => `<div class="li"><div class="grow" style="font-weight:600">${esc(f.n)}</div><span class="mc" style="color:#db2777">${fmt1(f.p)} g</span><span class="mc" style="color:#d97706">${fmt1(f.c)} g</span><b class="mc">${fmt(f.kcal)}</b><button class="x" data-act="delfood" data-i="${i}" aria-label="Sil">×</button></div>`).join('') +
+      `<div class="li" style="border-top:2px solid var(--text);font-weight:800"><span class="grow">Günlük toplam</span><span class="mc" style="color:#db2777">${fmt1(proteinFor(k))} g</span><span class="mc" style="color:#d97706">${fmt1(carbFor(k))} g</span><span class="mc">${fmt(intake)}</span><span style="width:30px"></span></div>`
+      : '<div class="muted small">Henüz bir şey eklenmedi.</div>'}
   </section>
   <section class="card"><div class="row between"><div><h3 style="margin:0 0 2px">Hesaplama</h3><div class="small muted">Bazal ${fmt(bmr())} · Günlük harcama ${fmt(tdee())} kcal</div></div><button class="btn sm" data-act="gotab" data-tab="settings">Profil</button></div></section>`;
   drawFoodChips('');
@@ -367,9 +375,16 @@ function renderFood(v) {
 function drawFoodChips(q) {
   q = q.toLocaleLowerCase('tr');
   const list = FOODS.filter(f => !q || f[0].toLocaleLowerCase('tr').includes(q)).slice(0, q ? 20 : 12);
-  $('#foodChips').innerHTML = list.map(f => `<button class="chip" data-act="addfood" data-n="${esc(f[0])}" data-k="${f[1]}" data-p="${f[2]}">${esc(f[0])}<b>${f[1]}</b></button>`).join('') || '<span class="muted small">Bulunamadı, elle ekleyebilirsin.</span>';
+  $('#foodChips').innerHTML = list.map(f => `<button class="chip" data-act="addfood" data-n="${esc(f[0])}" data-k="${f[1]}" data-p="${f[2]}" data-c="${f[3]}">${esc(f[0])}<b>${f[1]}</b></button>`).join('') || '<span class="muted small">Bulunamadı, elle ekleyebilirsin.</span>';
 }
-function addFood(k, n, kcal, p) { dayLog(k, true).food.push({ n, kcal: num(kcal), p: num(p) }); save(); }
+function addFood(k, n, kcal, p, c) { dayLog(k, true).food.push({ n, kcal: num(kcal), p: num(p), c: num(c) }); save(); }
+const fmt1 = n => (Math.round(num(n) * 10) / 10).toLocaleString('tr-TR');
+function macroBox(label, val, target, color) {
+  const pct = target ? Math.min(100, val / target * 100) : 0;
+  return `<div class="stat" style="--c:${color}"><div class="l" style="margin:0 0 2px">${label}</div>
+    <div class="v">${fmt(val)} <small>/ ${fmt(target)} g</small></div>
+    <div class="bar" style="margin-top:8px;--day:${color}"><i style="width:${pct}%"></i></div></div>`;
+}
 
 // ---------- RAPOR ----------
 function rangeFor(mode, a) {
@@ -530,9 +545,7 @@ function renderSettings(v) {
     <p class="muted small" style="margin-top:0">Tüm kayıtlar sadece bu telefonda saklanır. Telefon değiştirirken yedeği indir, yeni telefonda yükle.</p>
     <div class="grid2"><button class="btn" data-act="export">Yedek indir</button><label class="btn">Yedek yükle<input type="file" accept="application/json" id="importFile" hidden></label></div>
     <button class="btn block danger" style="margin-top:10px" data-act="reset">Programı varsayılana döndür</button>
-  </section>
-  <section class="card"><h2>Kaynaklar</h2><p class="muted small" style="margin:0">${ANIM.CREDIT}. Görseller everkinetic.com projesinden alınmıştır, değiştirilmeden gösterilir.</p></section>
-  <button class="btn block ghost" data-act="gotab" data-tab="today">‹ Geri</button>`;
+  </section>  <button class="btn block ghost" data-act="gotab" data-tab="today">‹ Geri</button>`;
   $$('[data-prof]', v).forEach(el => el.addEventListener('change', () => { const f = el.dataset.prof; S.profile[f] = (f === 'sex' || f === 'goal') ? el.value : num(el.value); save(); render(); }));
   $('#remindTime').addEventListener('change', e => { S.settings.remindTime = e.target.value; save(); scheduleReminder(); toast('Hatırlatma saati kaydedildi'); });
   $('#importFile').addEventListener('change', importData);
@@ -599,7 +612,7 @@ $('#sheetBg').addEventListener('click', closeSheet);
 // ---------- olaylar ----------
 document.addEventListener('click', async e => {
   const stage = e.target.closest('#stage');
-  if (stage && $('.frames', stage)) {
+  if (stage && $('.f2', stage)) {
     const paused = stage.classList.toggle('is-paused');
     stage.querySelector('.paused')?.remove();
     if (paused) stage.insertAdjacentHTML('beforeend', `<div class="paused"><span>${I.play}</span></div>`);
@@ -630,8 +643,8 @@ document.addEventListener('click', async e => {
     case 'calnav': calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + +t.dataset.n, 1); render(); break;
     case 'editfood': foodDay = t.dataset.k; closeSheet(); go('food'); break;
     case 'foodnav': { const d = addDays(fromKey(foodDay), +t.dataset.n); if (keyOf(d) <= todayKey()) { foodDay = keyOf(d); render(); } break; }
-    case 'addfood': addFood(foodDay, t.dataset.n, t.dataset.k, t.dataset.p); render(); toast('Eklendi'); break;
-    case 'addcustom': { const n = $('#fName').value.trim(), kc = num($('#fKcal').value); if (!n || !kc) { toast('Yemek adı ve kalori gerekli'); break; } addFood(foodDay, n, kc, $('#fP').value); render(); break; }
+    case 'addfood': addFood(foodDay, t.dataset.n, t.dataset.k, t.dataset.p, t.dataset.c); render(); toast('Eklendi'); break;
+    case 'addcustom': { const n = $('#fName').value.trim(), kc = num($('#fKcal').value); if (!n || !kc) { toast('Yemek adı ve kalori gerekli'); break; } addFood(foodDay, n, kc, $('#fP').value, $('#fC').value); render(); break; }
     case 'delfood': S.log[foodDay].food.splice(+t.dataset.i, 1); save(); render(); break;
     case 'repmode': repMode = t.dataset.v; render(); break;
     case 'repnav': repAnchor = repMode === 'week' ? addDays(repAnchor, 7 * t.dataset.n) : new Date(repAnchor.getFullYear(), repAnchor.getMonth() + +t.dataset.n, 15); render(); break;
