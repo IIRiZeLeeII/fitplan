@@ -104,6 +104,8 @@ label.f>input,label.f>select,label.f>textarea{margin-top:5px;color:var(--text);f
 .phase .p2{animation:fp-p2 2.6s ease-in-out infinite}
 @keyframes fp-p1{0%,37%{background:var(--day);color:#fff}38%,87%{background:var(--bg);color:var(--soft)}88%,100%{background:var(--day);color:#fff}}
 @keyframes fp-p2{0%,37%{background:var(--bg);color:var(--soft)}38%,87%{background:var(--day);color:#fff}88%,100%{background:var(--bg);color:var(--soft)}}
+.stage .vid{display:block;width:100%;aspect-ratio:720/560;object-fit:cover;background:#e9ecf1}
+.phase .p3{background:var(--day);color:#fff}
 .stage.is-slow .f2,.stage.is-slow .phase span{animation-duration:5s}
 .stage.is-paused .f2,.stage.is-paused .phase span{animation-play-state:paused}
 .stage .hint{position:absolute;left:10px;bottom:10px;font-size:11.5px;color:var(--muted);font-weight:600;background:var(--bg);padding:4px 9px;border-radius:999px}
