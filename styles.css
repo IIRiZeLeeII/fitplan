@@ -149,6 +149,7 @@ label.f>input,label.f>select,label.f>textarea{margin-top:5px;color:var(--text);f
 /* liste */
 .li{display:flex;align-items:center;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
 .li:first-child{border-top:0}
+.li .mc{width:54px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums;flex:none}
 .li .x{background:none;border:0;color:var(--soft);font-size:22px;padding:0 6px;line-height:1}
 .chips{display:flex;gap:7px;flex-wrap:wrap}
 .chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:550}
