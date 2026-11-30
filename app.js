@@ -55,7 +55,8 @@ const I = {
 // ---------- durum ----------
 const defaultState = () => ({
   profile: { sex: 'm', age: 30, height: 178, weight: 80, activity: 1.55, goal: 'maintain' },
-  program: JSON.parse(JSON.stringify(DEFAULT_PROGRAM)),
+  weeks: [{ days: JSON.parse(JSON.stringify(DEFAULT_PROGRAM)) }],
+  rotStart: null, // döngünün 1. haftasının pazartesi tarihi
   log: {},
   settings: { notify: false, remindTime: '18:00', lastNotified: '' },
 });
@@ -65,7 +66,10 @@ function load() {
     const raw = localStorage.getItem(STORE_KEY);
     if (!raw) return defaultState();
     const d = JSON.parse(raw), def = defaultState();
-    return { ...def, ...d, profile: { ...def.profile, ...d.profile }, settings: { ...def.settings, ...d.settings }, program: d.program || def.program, log: d.log || {} };
+    const weeks = d.weeks || [{ days: d.program || def.weeks[0].days }]; // eski tek haftalık kayıtları taşı
+    const out = { ...def, ...d, profile: { ...def.profile, ...d.profile }, settings: { ...def.settings, ...d.settings }, weeks, log: d.log || {} };
+    delete out.program;
+    return out;
   } catch (e) { return defaultState(); }
 }
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
@@ -88,12 +92,26 @@ function dayLog(k, create = false) {
   if (!S.log[k] && create) S.log[k] = { status: null, cardioMin: 0, burned: null, food: [], minutes: null };
   return S.log[k];
 }
-const planFor = d => S.program[d.getDay()] || { type: 'rest', title: 'Dinlenme', exercises: [] };
-function dayColor(i) {
-  const p = S.program[i]; if (!p) return TYPE_COLOR.rest;
+// ---------- haftalık döngü ----------
+if (!S.rotStart) { S.rotStart = keyOf(startOfWeek(new Date())); }
+const weekName = w => `${w + 1}. Hafta`;
+function weekIdx(d) { // bu tarih döngünün kaçıncı haftasına düşüyor
+  const n = S.weeks.length; if (n < 2) return 0;
+  const diff = Math.round((startOfWeek(d) - fromKey(S.rotStart)) / (7 * 864e5));
+  return ((diff % n) + n) % n;
+}
+const REST = { type: 'rest', title: 'Dinlenme', minutes: 0, exercises: [] };
+const planOf = (w, i) => S.weeks[w]?.days[i] || REST;
+const planFor = d => planOf(weekIdx(d), d.getDay());
+function dayColor(i, w = weekIdx(new Date())) {
+  const p = planOf(w, i);
   if (p.type !== 'strength') return TYPE_COLOR[p.type];
-  const order = [1, 2, 3, 4, 5, 6, 0].filter(j => S.program[j]?.type === 'strength');
+  const order = [1, 2, 3, 4, 5, 6, 0].filter(j => planOf(w, j).type === 'strength');
   return STRENGTH_COLORS[order.indexOf(i) % STRENGTH_COLORS.length];
+}
+const colorFor = d => dayColor(d.getDay(), weekIdx(d));
+function setCurrentWeek(w) { // bu haftayı w. hafta yapacak şekilde döngü başlangıcını kaydır
+  S.rotStart = keyOf(addDays(startOfWeek(new Date()), -7 * w));
 }
 const typeName = t => t === 'strength' ? 'Ağırlık' : t === 'cardio' ? 'Kardiyo' : 'Dinlenme';
 
@@ -146,7 +164,14 @@ function render() {
   const d = new Date();
   $('#topDate').textContent = `${DAY_NAMES[d.getDay()]}, ${fmtDate(d)}`;
   document.documentElement.style.setProperty('--day', dayColor(d.getDay()));
-  ({ today: renderToday, calendar: renderCalendar, food: renderFood, report: renderReport, program: renderProgram, settings: renderSettings }[TAB])($('#view'));
+  ({ today: renderToday, track: renderTrack, food: renderFood, program: renderProgram, library: renderLibrary, settings: renderSettings }[TAB])($('#view'));
+}
+// Takip sekmesi: takvim + haftalık/aylık rapor
+let trackMode = 'cal';
+function renderTrack(v) {
+  const seg = `<div class="seg">${[['cal', 'Takvim'], ['week', 'Haftalık'], ['month', 'Aylık']].map(([k, t]) => `<button class="${trackMode === k ? 'on' : ''}" data-act="track" data-v="${k}">${t}</button>`).join('')}</div>`;
+  if (trackMode === 'cal') { renderCalendar(v); } else { repMode = trackMode; renderReport(v); }
+  v.insertAdjacentHTML('afterbegin', seg);
 }
 
 // ---------- BUGÜN ----------
@@ -208,7 +233,7 @@ function renderToday(v) {
       <button class="btn block" data-act="hr">${I.heart} Nabız cihazı bağla</button>
       <div id="hrBox"></div></section>`;
   }
-  html += `<section class="card"><div class="row between"><div><h3 style="margin:0 0 2px">Yarın</h3><div style="font-weight:700;color:${dayColor(tIdx)}">${esc(tomorrow.title)}</div></div>
+  html += `<section class="card"><div class="row between"><div><h3 style="margin:0 0 2px">Yarın</h3><div style="font-weight:700;color:${colorFor(addDays(d, 1))}">${esc(tomorrow.title)}</div></div>
     <button class="btn sm" data-act="gotab" data-tab="program">Haftalık program</button></div></section>`;
   v.innerHTML = html;
   if (HR.device) renderHR();
@@ -239,8 +264,9 @@ function startCardioTick() {
 (function resumeCardio() { const c = JSON.parse(sessionStorage.getItem('cardio') || 'null'); if (c && c.start && c.day === todayKey()) startCardioTick(); })();
 
 // ---------- hareket detayı (animasyon) ----------
-function openMove(name) {
-  const d = ANIM.find(name);
+function openMove(name, byId) {
+  const d = byId ? ANIM.D[byId] : ANIM.find(name);
+  if (byId && d) name = d.en || d.name;
   const yt = 'https://www.youtube.com/results?search_query=' + encodeURIComponent((d ? name.replace(/\(.*?\)/g, '') : name) + ' nasıl yapılır');
   if (!d) {
     openSheet(`<div class="grab"></div><h2>${esc(name)}</h2><p class="muted">Bu hareket için hazır animasyon yok. Videolu anlatımı YouTube'da izleyebilirsin.</p>
@@ -249,6 +275,7 @@ function openMove(name) {
   }
   openSheet(`<div class="grab"></div>
     <div class="stage" id="stage">${ANIM.stage(d)}${ANIM.anim(d) ? '<span class="hint">Durdurmak için dokun</span>' : ''}</div>
+    ${d.credit ? `<div class="credit">${ANIM.CREDIT}</div>` : ''}
     <div class="row between" style="margin:14px 0 6px"><h2 style="margin:0">${esc(d.name)}</h2>${ANIM.anim(d) ? '<button class="btn sm" data-act="slow">Yavaş</button>' : ''}</div>
     <div class="muted small" style="margin-bottom:10px">${esc(name)}</div>
     <div style="margin-bottom:10px">${d.muscles.split(',').map(m => `<span class="tag">${esc(m.trim())}</span>`).join('')}</div>
@@ -304,7 +331,7 @@ function renderCalendar(v) {
     if (plan.type !== 'rest') { cls.push('planned'); if (k <= tk) planned++; }
     if (l?.status === 'done') { cls.push('done'); done++; }
     if (l?.status === 'missed') { cls.push('missed'); missed++; }
-    cells += `<button class="${cls.join(' ')}" style="--dc:${dayColor(date.getDay())}" data-act="day" data-k="${k}">${dd}</button>`;
+    cells += `<button class="${cls.join(' ')}" style="--dc:${colorFor(date)}" data-act="day" data-k="${k}">${dd}</button>`;
   }
   v.innerHTML = `<section class="card">
     <div class="row between" style="margin-bottom:14px">
@@ -322,7 +349,7 @@ function renderCalendar(v) {
 function openDay(k) {
   const d = fromKey(k), plan = planFor(d), l = S.log[k] || {}, isFuture = k > todayKey();
   openSheet(`<div class="grab"></div><h2 style="margin-bottom:2px">${DAY_NAMES[d.getDay()]}, ${fmtDate(d)}</h2>
-    <div style="color:${dayColor(d.getDay())};font-weight:700;margin-bottom:14px">${esc(plan.title)}</div>
+    <div style="color:${colorFor(d)};font-weight:700;margin-bottom:14px">${esc(plan.title)}</div>
     ${isFuture ? '<div class="note">Gelecek bir gün. İşaretleme o gün geldiğinde yapılabilir.</div>' : `
     <div class="attend">
       <button class="btn ${l.status === 'done' ? 'sel-ok' : ''}" data-act="markday" data-k="${k}" data-v="done">${I.check} Gittim</button>
@@ -424,7 +451,7 @@ function renderReport(v) {
   const pr = rangeFor(repMode, pa), p = stats(pr.start, pr.end);
   const delta = (a, b) => b ? `<span class="tiny" style="font-weight:700;color:${a >= b ? 'var(--ok)' : 'var(--bad)'}">${a >= b ? '▲' : '▼'} ${fmt(Math.abs(a - b))}</span>` : '';
   const avgIntake = r.foodDays ? r.intake / r.foodDays : 0;
-  v.innerHTML = `<div class="seg"><button class="${repMode === 'week' ? 'on' : ''}" data-act="repmode" data-v="week">Haftalık</button><button class="${repMode === 'month' ? 'on' : ''}" data-act="repmode" data-v="month">Aylık</button></div>
+  v.innerHTML = `
   <section class="card"><div class="row between"><button class="btn sm" data-act="repnav" data-n="-1" aria-label="Önceki">‹</button><h2 style="margin:0">${label}</h2><button class="btn sm" data-act="repnav" data-n="1" aria-label="Sonraki">›</button></div></section>
   <section class="grid2" style="margin-bottom:14px">
     <div class="stat" style="--c:var(--brand)"><div class="v">${r.rate}<small>%</small> ${delta(r.rate, p.rate)}</div><div class="l">Devam oranı · ${r.done}/${r.planned} gün</div></div>
@@ -458,7 +485,7 @@ function attendanceStrip(days) {
   return `<div class="cal">${days.map(d => {
     const cls = ['d']; if (d.k === tk) cls.push('today'); if (d.k > tk) cls.push('future');
     if (d.plan.type !== 'rest') cls.push('planned'); if (d.status) cls.push(d.status);
-    return `<button class="${cls.join(' ')}" style="--dc:${dayColor(d.d.getDay())};font-size:12px" data-act="day" data-k="${d.k}"><span>${d.d.getDate()}</span><span class="tiny" style="opacity:.7;font-size:10px">${DAY_SHORT[d.d.getDay()]}</span></button>`;
+    return `<button class="${cls.join(' ')}" style="--dc:${colorFor(d.d)};font-size:12px" data-act="day" data-k="${d.k}"><span>${d.d.getDate()}</span><span class="tiny" style="opacity:.7;font-size:10px">${DAY_SHORT[d.d.getDay()]}</span></button>`;
   }).join('')}</div>`;
 }
 async function shareReport() {
@@ -470,14 +497,25 @@ async function shareReport() {
 }
 
 // ---------- PROGRAM ----------
+let progWeek = null;
 function renderProgram(v) {
-  const today = new Date().getDay();
-  v.innerHTML = `<p class="muted small" style="margin:0 4px 14px">Bir harekete dokununca nasıl yapıldığını gösteren animasyon açılır. Günü düzenlemek için <b>Düzenle</b>'ye bas.</p>` +
+  const today = new Date().getDay(), cur = weekIdx(new Date()), n = S.weeks.length;
+  if (progWeek == null || progWeek >= n) progWeek = cur;
+  const w = progWeek, isCur = w === cur;
+  v.innerHTML = `<section class="card">
+      <div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Haftalık döngü</h2><span class="muted small">${n} haftalık</span></div>
+      <div class="wtabs">${S.weeks.map((_, i) => `<button class="${i === w ? 'on' : ''}" data-act="pweek" data-w="${i}">${weekName(i)}${i === cur ? '<i>bu hafta</i>' : ''}</button>`).join('')}<button data-act="weekadd" aria-label="Hafta ekle">+ Hafta</button></div>
+      <p class="muted small" style="margin:10px 0">${n > 1 ? `Haftalar sırayla döner: ${S.weeks.map((_, i) => weekName(i)).join(' → ')} → tekrar başa. Bugün ${weekName(cur)} uygulanıyor.` : 'Tek haftalık program her hafta tekrar eder. Farklı bölgeler çalıştığın haftalar için “+ Hafta” ile yeni hafta ekle.'}</p>
+      <div class="row" style="flex-wrap:wrap;gap:8px">
+        ${isCur ? '' : `<button class="btn sm primary" data-act="weekcur">${weekName(w)} bu hafta olsun</button>`}
+        <button class="btn sm" data-act="weekcopy">Bu haftayı kopyala</button>
+        ${n > 1 ? '<button class="btn sm danger" data-act="weekdel">Haftayı sil</button>' : ''}</div>
+    </section>` +
     [1, 2, 3, 4, 5, 6, 0].map(i => {
-      const p = S.program[i], c = dayColor(i);
+      const p = planOf(w, i), c = dayColor(i, w);
       return `<section class="card" style="--c:${c}"><div class="pday">
         <div class="dot">${DAY_SHORT[i]}</div>
-        <div class="grow"><div class="row between"><div><div class="muted tiny" style="font-weight:700;letter-spacing:.05em;text-transform:uppercase">${DAY_NAMES[i]}${i === today ? ' · bugün' : ''}</div>
+        <div class="grow"><div class="row between"><div><div class="muted tiny" style="font-weight:700;letter-spacing:.05em;text-transform:uppercase">${DAY_NAMES[i]}${i === today && isCur ? ' · bugün' : ''}</div>
           <div style="font-weight:800;font-size:17px">${esc(p.title)}</div></div>
           <button class="btn sm" data-act="editday" data-i="${i}">Düzenle</button></div>
         ${p.type === 'strength' ? `<ul class="plist">${p.exercises.map((e, j) => { const d = ANIM.find(e.name); return `<li><span class="pi">${j + 1}</span><button data-act="move" data-name="${esc(e.name)}">${esc(d ? d.name : e.name)}</button></li>`; }).join('')}</ul>`
@@ -486,16 +524,19 @@ function renderProgram(v) {
     }).join('') + `<div class="note">Tüm ağırlık hareketleri 3 set × 8 tekrar. Her hareketin son setinde zorlanana kadar devam et.</div>`;
 }
 function editDay(i) {
-  const p = JSON.parse(JSON.stringify(S.program[i]));
-  const draw = () => openSheet(`<div class="grab"></div><h2>${DAY_NAMES[i]}</h2>
+  const w = progWeek ?? weekIdx(new Date());
+  const p = JSON.parse(JSON.stringify(planOf(w, i)));
+  const draw = () => openSheet(`<div class="grab"></div><h2>${weekName(w)} · ${DAY_NAMES[i]}</h2>
     <label class="f">Başlık<input id="pdTitle" value="${esc(p.title)}"></label>
     <div class="grid2"><label class="f">Gün türü<select id="pdType">
       <option value="strength" ${p.type === 'strength' ? 'selected' : ''}>Ağırlık</option>
       <option value="cardio" ${p.type === 'cardio' ? 'selected' : ''}>Kardiyo</option>
       <option value="rest" ${p.type === 'rest' ? 'selected' : ''}>Dinlenme</option></select></label>
     <label class="f">Süre (dk)<input id="pdMin" inputmode="numeric" value="${p.minutes || ''}"></label></div>
-    ${p.type === 'strength' ? `<h3>Hareketler</h3>` + p.exercises.map((e, j) => `<div class="row" style="margin-bottom:8px"><input value="${esc(e.name)}" data-pe="name" data-j="${j}"><button class="btn sm" data-act="exup" data-j="${j}" aria-label="Yukarı taşı">↑</button><button class="btn sm danger" data-act="exdel" data-j="${j}" aria-label="Sil">×</button></div>`).join('') +
-      `<button class="btn block" data-act="exadd">+ Hareket ekle</button>` : ''}
+    ${p.type === 'strength' ? `<h3>Hareketler</h3>` + p.exercises.map((e, j) => { const d = ANIM.find(e.name); return `<div class="exrow"><div class="thumb sm">${ANIM.thumb(d)}</div>
+        <div class="grow">${d ? `<div style="font-weight:650">${esc(d.name)}</div><input type="hidden" value="${esc(e.name)}" data-pe="name" data-j="${j}">` : `<input value="${esc(e.name)}" data-pe="name" data-j="${j}" placeholder="Hareket adı">`}</div>
+        <button class="btn sm" data-act="exup" data-j="${j}" aria-label="Yukarı taşı">↑</button><button class="btn sm danger" data-act="exdel" data-j="${j}" aria-label="Sil">×</button></div>`; }).join('') +
+      `<div class="grid2"><button class="btn primary" data-act="expick">+ Kütüphaneden ekle</button><button class="btn" data-act="exadd">+ Elle yaz</button></div>` : ''}
     <div class="grid2" style="margin-top:16px"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="pdsave">Kaydet</button></div>`);
   const sync = () => {
     p.title = $('#pdTitle').value.trim() || p.title; p.minutes = num($('#pdMin').value);
@@ -503,11 +544,44 @@ function editDay(i) {
   };
   editDay.ctx = {
     exadd: () => { sync(); p.exercises.push(ex('')); draw(); },
+    pick: () => { sync(); openPicker(d => { p.exercises.push(ex(d.en || d.name)); draw(); }, draw); },
     exdel: j => { sync(); p.exercises.splice(j, 1); draw(); },
     exup: j => { sync(); if (j > 0) [p.exercises[j - 1], p.exercises[j]] = [p.exercises[j], p.exercises[j - 1]]; draw(); },
     type: () => { sync(); p.type = $('#pdType').value; if (p.type === 'strength' && !p.exercises.length) p.exercises.push(ex('')); if (p.type === 'cardio' && !p.minutes) p.minutes = 45; draw(); },
-    save: () => { sync(); p.exercises = p.exercises.filter(e => e.name.trim()); S.program[i] = p; save(); closeSheet(); render(); toast('Program kaydedildi'); },
+    save: () => { sync(); p.exercises = p.exercises.filter(e => e.name.trim()); S.weeks[w].days[i] = p; save(); closeSheet(); render(); toast('Program kaydedildi'); },
   };
+  draw();
+}
+
+// ---------- KÜTÜPHANE ----------
+let libGroup = 'Tümü', libQuery = '';
+function libItems(group, q) {
+  q = q.toLocaleLowerCase('tr');
+  return ANIM.list().filter(d => (group === 'Tümü' || d.group === group) && (!q || (d.name + ' ' + (d.en || '') + ' ' + d.muscles).toLocaleLowerCase('tr').includes(q)));
+}
+function libGrid(items, act) {
+  return items.length ? `<div class="lib">${items.map(d => `<button class="libcard" data-act="${act}" data-id="${d.id}">
+      <div class="lthumb">${ANIM.thumb(d, true)}</div>
+      <div class="lt">${esc(d.name)}</div><div class="ls">${esc(d.group)}</div></button>`).join('')}</div>`
+    : '<p class="muted small" style="text-align:center;margin:24px 0">Bu aramada hareket bulunamadı.</p>';
+}
+function libFilters(prefix) {
+  return `<input id="${prefix}Q" placeholder="Hareket ara…" value="${esc(libQuery)}" autocomplete="off" style="margin-bottom:10px">
+    <div class="chips" style="margin-bottom:14px">${['Tümü', ...ANIM.GROUPS].map(g => `<button class="chip ${g === libGroup ? 'on' : ''}" data-act="${prefix}grp" data-g="${g}">${g}</button>`).join('')}</div>`;
+}
+function renderLibrary(v) {
+  const items = libItems(libGroup, libQuery);
+  v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Hareket kütüphanesi</h2><div class="muted small">${ANIM.list().length} hareket · üzerine gel ya da dokun, nasıl yapıldığını gör</div></div>
+    ${libFilters('lib')}<div id="libOut">${libGrid(items, 'libopen')}</div>`;
+  $('#libQ').addEventListener('input', e => { libQuery = e.target.value; $('#libOut').innerHTML = libGrid(libItems(libGroup, libQuery), 'libopen'); });
+}
+function openPicker(onPick, onBack) {
+  const draw = () => {
+    openSheet(`<div class="grab"></div><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Kütüphaneden seç</h2><button class="btn sm" data-act="pickback">‹ Geri</button></div>
+      ${libFilters('pick')}<div id="pickOut">${libGrid(libItems(libGroup, libQuery), 'pickone')}</div>`);
+    $('#pickQ').addEventListener('input', e => { libQuery = e.target.value; $('#pickOut').innerHTML = libGrid(libItems(libGroup, libQuery), 'pickone'); });
+  };
+  openPicker.ctx = { onPick: id => { onPick(ANIM.D[id]); toast('Eklendi'); }, onBack, redraw: draw };
   draw();
 }
 
@@ -569,13 +643,15 @@ function buildICS(alarmMin) {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
   const fold = s => s.replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
   const out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FitPlan//TR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:FitPlan Antrenman'];
-  for (let i = 0; i < 7; i++) {
-    const p = S.program[i]; if (!p || p.type === 'rest') continue;
-    let d = new Date(); while (d.getDay() !== i) d = addDays(d, 1);
+  const nW = S.weeks.length;
+  for (let w = 0; w < nW; w++) for (let i = 0; i < 7; i++) {
+    const p = planOf(w, i); if (p.type === 'rest') continue;
+    // bu günün bu haftaya düşen ilk tarihi; çok haftalı döngüde her nW haftada bir tekrarlar
+    let d = new Date(); while (d.getDay() !== i || weekIdx(d) !== w) d = addDays(d, 1);
     const ds = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(hh)}${pad(mm)}00`;
     const desc = p.type === 'strength' ? p.exercises.map((e, j) => `${j + 1}. ${e.name}`).join('\n') + '\nHer hareket 3 set x 8 tekrar' : `${p.minutes} dakika kardiyo`;
-    out.push('BEGIN:VEVENT', `UID:fitplan-${i}-${stamp}@fitplan.local`, `DTSTAMP:${stamp}`, `DTSTART:${ds}`, `DURATION:PT${Math.max(30, p.minutes || 60)}M`,
-      `RRULE:FREQ=WEEKLY;BYDAY=${ICS_DAYS[i]}`, `SUMMARY:${fold('Antrenman: ' + p.title)}`, `DESCRIPTION:${fold(desc)}`,
+    out.push('BEGIN:VEVENT', `UID:fitplan-${w}-${i}-${stamp}@fitplan.local`, `DTSTAMP:${stamp}`, `DTSTART:${ds}`, `DURATION:PT${Math.max(30, p.minutes || 60)}M`,
+      `RRULE:FREQ=WEEKLY;INTERVAL=${nW};BYDAY=${ICS_DAYS[i]}`, `SUMMARY:${fold('Antrenman: ' + p.title)}`, `DESCRIPTION:${fold(desc)}`,
       'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${fold(p.title + ' zamanı')}`, `TRIGGER:-PT${alarmMin}M`, 'END:VALARM', 'END:VEVENT');
   }
   out.push('END:VCALENDAR');
@@ -650,6 +726,22 @@ document.addEventListener('click', async e => {
     case 'repnav': repAnchor = repMode === 'week' ? addDays(repAnchor, 7 * t.dataset.n) : new Date(repAnchor.getFullYear(), repAnchor.getMonth() + +t.dataset.n, 15); render(); break;
     case 'share': shareReport(); break;
     case 'editday': editDay(+t.dataset.i); break;
+    case 'pweek': progWeek = +t.dataset.w; render(); break;
+    case 'weekadd': { const n = S.weeks.length; S.weeks.push({ days: JSON.parse(JSON.stringify(S.weeks[progWeek ?? 0].days)) }); progWeek = n; save(); render(); toast(`${weekName(n)} eklendi; günleri düzenleyebilirsin`); break; }
+    case 'weekcopy': { const n = S.weeks.length; S.weeks.push({ days: JSON.parse(JSON.stringify(S.weeks[progWeek].days)) }); progWeek = n; save(); render(); toast(`${weekName(n)} olarak kopyalandı`); break; }
+    case 'weekdel': {
+      if (S.weeks.length < 2 || !confirm(`${weekName(progWeek)} silinsin mi? (Geçmiş kayıtlar silinmez)`)) break;
+      const cur = weekIdx(new Date()); S.weeks.splice(progWeek, 1);
+      setCurrentWeek(Math.min(cur > progWeek ? cur - 1 : cur, S.weeks.length - 1)); progWeek = null; save(); render(); break;
+    }
+    case 'weekcur': setCurrentWeek(progWeek); save(); render(); toast(`Bu hafta artık ${weekName(progWeek)}`); break;
+    case 'expick': editDay.ctx.pick(); break;
+    case 'pickone': openPicker.ctx.onPick(t.dataset.id); break;
+    case 'pickback': openPicker.ctx.onBack(); break;
+    case 'pickgrp': libGroup = t.dataset.g; openPicker.ctx.redraw(); break;
+    case 'libgrp': libGroup = t.dataset.g; render(); break;
+    case 'libopen': openMove(null, t.dataset.id); break;
+    case 'track': trackMode = t.dataset.v; render(); break;
     case 'exadd': editDay.ctx.exadd(); break;
     case 'exdel': editDay.ctx.exdel(+t.dataset.j); break;
     case 'exup': editDay.ctx.exup(+t.dataset.j); break;
@@ -662,7 +754,7 @@ document.addEventListener('click', async e => {
     }
     case 'ics': download(new Blob([buildICS(+$('#icsAlarm').value)], { type: 'text/calendar' }), 'fitplan-antrenman.ics'); toast('Dosyayı açıp takvimine ekle'); break;
     case 'export': exportData(); break;
-    case 'reset': if (confirm('Program varsayılana dönsün mü? (Geçmiş kayıtlar silinmez)')) { S.program = JSON.parse(JSON.stringify(DEFAULT_PROGRAM)); save(); render(); toast('Program sıfırlandı'); } break;
+    case 'reset': if (confirm('Program varsayılana (tek hafta) dönsün mü? (Geçmiş kayıtlar silinmez)')) { S.weeks = [{ days: JSON.parse(JSON.stringify(DEFAULT_PROGRAM)) }]; progWeek = null; save(); render(); toast('Program sıfırlandı'); } break;
   }
 });
 document.addEventListener('change', e => {
