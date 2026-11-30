@@ -167,6 +167,27 @@ label.f>input,label.f>select,label.f>textarea{margin-top:5px;color:var(--text);f
 .plist button{background:none;border:0;padding:0;text-align:left;color:var(--text);font-weight:550;flex:1}
 .plist .pi{width:22px;height:22px;border-radius:7px;background:color-mix(in srgb,var(--c) 14%,white);color:var(--c);font-size:11px;font-weight:800;display:grid;place-items:center;flex:none}
 
+/* haftalık döngü sekmeleri */
+.wtabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.wtabs button{flex:none;border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 12px;font-weight:700;font-size:13px;color:var(--muted);display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.wtabs button.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.wtabs button i{font-style:normal;font-size:10.5px;font-weight:700;opacity:.8}
+.wtabs button:last-child{border-style:dashed;justify-content:center}
+
+/* kütüphane */
+.chip.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.lib{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:560px){.lib{grid-template-columns:repeat(3,1fr)}}
+.libcard{background:#fff;border:0;border-radius:16px;box-shadow:var(--shadow);padding:8px 8px 10px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.lthumb{position:relative;aspect-ratio:4/3;border-radius:12px;background:#fff;border:1px solid var(--line);overflow:hidden;margin-bottom:6px}
+.lthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:6px}
+.lthumb .f2{opacity:0;transition:opacity .35s}
+.libcard:hover .lthumb .f2,.libcard:focus-visible .lthumb .f2{animation:fp-fade 2s ease-in-out infinite}
+.lt{font-weight:700;font-size:13.5px;line-height:1.3}
+.ls{font-size:11.5px;color:var(--muted);font-weight:600}
+.exrow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.thumb.sm{width:52px;height:44px}
+
 /* grafik */
 .chart{width:100%;height:auto}
 .chart text{fill:var(--soft);font-size:10px;font-weight:600}
