@@ -122,7 +122,7 @@ const ANIM = (() => {
   // büyük sahne: başlangıç ve bitiş kareleri üst üste, CSS ile sırayla görünür
   const anim = d => d && (d.video || (d.img && d.img.length > 1));
   const stage = d => d.video
-    ? `<video class="vid" autoplay loop muted playsinline preload="auto" poster="${d.video}.jpg?v=3"><source src="${d.video}.webm?v=3" type="video/webm"><source src="${d.video}.mp4?v=3" type="video/mp4"></video><div class="phase"><span class="p3">3D animasyon</span></div>`
+    ? `<video class="vid" autoplay loop muted playsinline preload="auto" poster="${d.video}.jpg?v=4"><source src="${d.video}.webm?v=4" type="video/webm"><source src="${d.video}.mp4?v=4" type="video/mp4"></video><div class="phase"><span class="p3">3D animasyon</span></div>`
     : anim(d)
     ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}: başlangıç pozisyonu"><img src="${d.img[1]}" alt="${d.name}: bitiş pozisyonu" class="f2"></div><div class="phase"><span class="p1">Başlangıç</span><span class="p2">Bitiş</span></div>`
     : d.img ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}"></div>`
