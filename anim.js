@@ -20,6 +20,12 @@ const ANIM = (() => {
   def('pecDeck', { img: pic('pecDeck'), name: 'Pec Deck (Makinede Göğüs Açma)', muscles: 'Göğüs (iç kısım), ön omuz',
     steps: ['Koltuğu, kolların omuz hizasında olacak şekilde ayarla.', 'Ön kollarını pedlere yasla ya da tutamaçları kavra; sırtın pedde.', 'Nefes vererek kolları önde birleştir, göğsünü sık.', 'Nefes alarak yavaşça aç, göğüste esneme hissedince dur.'],
     tips: ['Kolları çok geriye açıp omzu zorlama.', 'Gücü kollardan değil göğüsten ver.'] });
+  def('overheadPress', { name: 'Ayakta Bar ile Overhead Press', muscles: 'Ön ve yan omuz, arka kol',
+    steps: ['Barı omuz genişliğinden biraz geniş tut, köprücük kemiğinin hizasına al.', 'Ayaklar kalça genişliğinde; karnını ve kalçanı sık, dik dur.', 'Nefes vererek barı yüzünün önünden dümdüz yukarı it.', 'Bar başını geçince kollarını uzat; bar başının tam üstünde dursun.', 'Nefes alarak kontrollü şekilde omuz hizasına indir.'],
+    tips: ['Belini geriye bükerek itme; ağırlık fazlaysa azalt.', 'Bar yükselirken çeneni hafif geri çek, yüzüne çarpmasın.', 'Dizlerinden yaylanma, hareket omuzdan gelsin.'] });
+  def('machineShoulder', { name: 'Makinede Omuz Press', muscles: 'Ön ve yan omuz, arka kol',
+    steps: ['Koltuğu, tutamaçlar omuz hizana gelecek şekilde ayarla.', 'Sırtını pede tam yasla, tutamaçları kavra.', 'Nefes vererek tutamaçları yukarı it; dirsekleri tam kilitleme.', 'Nefes alarak yavaşça omuz hizasına indir.'],
+    tips: ['Belini pedden ayırma.', 'Omuzlarını kulaklarına doğru kaldırma.', 'Ağırlıkları alta çarptırma.'] });
   def('lateralRaise', { img: pic('lateralRaise'), name: 'Dambıl ile Yana Açış', muscles: 'Yan omuz',
     steps: ['Ayakta, ayaklar omuz genişliğinde; dambıllar yanlarda.', 'Dirsekler hafif bükük, kolları yana doğru kaldır.', 'Omuz hizasına gelince dur.', '2–3 saniyede yavaşça indir.'],
     tips: ['Gövdeyi sallayarak ivme alma; hafif ağırlık yeterli.', 'Omuzlarını kulağa doğru silkme.'] });
@@ -78,7 +84,7 @@ const ANIM = (() => {
   // kütüphane bilgileri: kas grubu ve programda saklanan (İngilizce) ad
   const META = {
     inclineDB: ['Göğüs', 'Incline Dumbbell Press'], machineChest: ['Göğüs', 'Machine Chest Press'], declinePress: ['Göğüs', 'Machine Decline Chest Press'],
-    pecDeck: ['Göğüs', 'Machine Fly (Pec Deck)'], lateralRaise: ['Omuz', 'Dumbbell Lateral Raise'], uprightRow: ['Omuz', 'EZ Bar Upright Row'],
+    pecDeck: ['Göğüs', 'Machine Fly (Pec Deck)'], overheadPress: ['Omuz', 'Standing Barbell Overhead Press'], machineShoulder: ['Omuz', 'Machine Shoulder Press'], lateralRaise: ['Omuz', 'Dumbbell Lateral Raise'], uprightRow: ['Omuz', 'EZ Bar Upright Row'],
     facePull: ['Omuz', 'Face Pull'], deadlift: ['Sırt', 'Deadlift'], seatedRow: ['Sırt', 'Wide Grip Seated Cable Row'], latPulldown: ['Sırt', 'Wide Grip Lat Pulldown'],
     straightArm: ['Sırt', 'Straight Arm Cable Pulldown'], altCurl: ['Biceps', 'Alternating Dumbbell Biceps Curl'], cableCurl: ['Biceps', 'Cable Biceps Curl'],
     bayesian: ['Biceps', 'Single Arm Bayesian Cable Curl'], legExt: ['Bacak', 'Leg Extension'], hackSquat: ['Bacak', 'Hack Squat'], legPress: ['Bacak', 'Horizontal Leg Press'],
@@ -87,7 +93,7 @@ const ANIM = (() => {
   };
   for (const [id, [group, en]] of Object.entries(META)) Object.assign(D[id], { group, en, color: true });
   // 3D döngü videoları (Blender'da üretildi): video/<id>.mp4 ve .webm
-  const VIDEO = ['machineChest', 'inclineDB', 'declinePress', 'pecDeck', 'lateralRaise', 'uprightRow', 'facePull', 'deadlift', 'seatedRow', 'latPulldown', 'straightArm', 'altCurl', 'cableCurl', 'bayesian', 'legExt', 'hackSquat', 'legPress', 'calfRaise', 'pushdown', 'overheadExt', 'dips', 'cardio'];
+  const VIDEO = ['machineChest', 'inclineDB', 'declinePress', 'pecDeck', 'overheadPress', 'machineShoulder', 'lateralRaise', 'uprightRow', 'facePull', 'deadlift', 'seatedRow', 'latPulldown', 'straightArm', 'altCurl', 'cableCurl', 'bayesian', 'legExt', 'hackSquat', 'legPress', 'calfRaise', 'pushdown', 'overheadExt', 'dips', 'cardio'];
   for (const id of VIDEO) if (D[id]) D[id].video = 'video/' + id;
 
   // ek kütüphane (Everkinetic çizimleri, CC BY-SA 4.0) — library.js içinde LIB_EXTRA tanımlıysa eklenir
@@ -99,6 +105,7 @@ const ANIM = (() => {
   const GROUPS = ['Göğüs', 'Omuz', 'Sırt', 'Biceps', 'Triceps', 'Bacak', 'Karın', 'Kardiyo'];
 
   const MATCH = [
+    ['machine shoulder press', 'machineShoulder'], ['makinede omuz press', 'machineShoulder'], ['overhead press', 'overheadPress'], ['military press', 'overheadPress'],
     ['incline dumbbell press', 'inclineDB'], ['decline', 'declinePress'], ['machine chest press', 'machineChest'],
     ['pec deck', 'pecDeck'], ['machine fly', 'pecDeck'], ['lateral raise', 'lateralRaise'], ['upright row', 'uprightRow'], ['face pull', 'facePull'],
     ['deadlift', 'deadlift'], ['seated cable row', 'seatedRow'], ['lat pulldown', 'latPulldown'], ['straight arm', 'straightArm'],
