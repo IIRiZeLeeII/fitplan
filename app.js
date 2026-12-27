@@ -9,8 +9,11 @@ const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz'
 const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const MET = { strength: 5.0, cardio: 7.0 };
 const STORE_KEY = 'fitplan.v1';
-const TYPE_COLOR = { cardio: '#7c3aed', rest: '#64748b' };
-const STRENGTH_COLORS = ['#2563eb', '#059669', '#dc2626', '#ea580c', '#0891b2', '#db2777', '#4f46e5'];
+const TYPE_COLOR = { cardio: '#0e7490', rest: '#4b4a63' };
+const STRENGTH_COLORS = ['#d91a55', '#2456f5', '#08804f', '#c2410c', '#7c2fe0', '#0e7490', '#a3216f'];
+// her kas grubunun kendi rengi (kütüphane, etiketler, hareket sayfası)
+const GROUP_COLOR = { 'Göğüs': '#d91a55', 'Omuz': '#c2410c', 'Sırt': '#2456f5', 'Biceps': '#7c2fe0', 'Triceps': '#a3216f', 'Bacak': '#08804f', 'Karın': '#96600a', 'Kardiyo': '#0e7490' };
+const gc = g => GROUP_COLOR[g] || '#17131f';
 
 const ex = (name) => ({ name, sets: 3, reps: 8, lastFailure: true });
 const DEFAULT_PROGRAM = {
@@ -185,6 +188,19 @@ function moveRow(name, i, color) {
     <span class="play">${I.play}</span></button>`;
 }
 
+// bu haftanın yedi günü: renk = günün programı, işaret = gidildi
+function weekStrip(d) {
+  const s = startOfWeek(d), tk = todayKey();
+  return `<div class="week">${[0, 1, 2, 3, 4, 5, 6].map(n => {
+    const x = addDays(s, n), k = keyOf(x), st = S.log[k]?.status;
+    return `<button class="${k === tk ? 'on' : ''} ${st || ''}" style="--c:${colorFor(x)}" data-act="day" data-k="${k}" aria-label="${DAY_NAMES[x.getDay()]}, ${esc(planFor(x).title)}${st === 'done' ? ', gidildi' : st === 'missed' ? ', gidilmedi' : ''}">${DAY_SHORT[x.getDay()]}<b>${st === 'done' ? I.check : st === 'missed' ? I.x : x.getDate()}</b></button>`;
+  }).join('')}</div>`;
+}
+function kcalRing(val, goal) {
+  const r = 57, len = 2 * Math.PI * r, left = goal - val, p = goal > 0 ? Math.min(1, val / goal) : 0;
+  return `<div class="ring" style="--rc:${left < 0 ? 'var(--bad)' : 'var(--ok)'}"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="${r}"/>${p > 0 ? `<circle class="v" cx="64" cy="64" r="${r}" stroke-dasharray="${len}" stroke-dashoffset="${len * (1 - p)}"/>` : ''}</svg><div><b>${fmt(Math.abs(left))}</b>${left < 0 ? 'kcal fazla' : 'kcal kaldı'}</div></div>`;
+}
+
 function renderToday(v) {
   const k = todayKey(), d = new Date(), plan = planFor(d), l = dayLog(k) || {}, status = l.status;
   const color = dayColor(d.getDay());
@@ -194,11 +210,12 @@ function renderToday(v) {
   let html = '';
   if (plan.type !== 'rest' && !status && late) html += `<div class="banner">Bugün ${esc(plan.title)} günü ve henüz işaretlenmedi.</div>`;
 
-  html += `<section class="hero">
+  const ilk = plan.type === 'rest' ? null : ANIM.find(plan.type === 'cardio' ? 'Kardiyo' : plan.exercises[0]?.name);
+  html += weekStrip(d) + `<section class="hero${plan.type === 'rest' ? ' rest' : ''}">${ilk && ilk.video ? `<img src="${ilk.video}.jpg" alt="">` : ''}
     ${status === 'done' ? '<span class="status" style="color:var(--ok)">Tamamlandı</span>' : status === 'missed' ? '<span class="status" style="color:var(--bad)">Gidilmedi</span>' : ''}
-    <div class="eyebrow">${DAY_NAMES[d.getDay()]} · ${typeName(plan.type)}</div>
+    <div class="eyebrow">Bugün, ${plan.type === 'rest' ? 'mola' : typeName(plan.type).toLocaleLowerCase('tr') + ' günü'}</div>
     <div class="title">${esc(plan.title)}</div>
-    <div class="meta">${plan.type === 'strength' ? `${plan.exercises.length} hareket · her biri 3 set × 8 tekrar` : plan.type === 'cardio' ? `${plan.minutes} dakika` : 'Bugün dinlen, kasların toparlansın.'}</div>
+    <div class="meta">${plan.type === 'strength' ? `${plan.exercises.length} hareket, 3 set × 8 tekrar` : plan.type === 'cardio' ? `${plan.minutes} dakika` : 'Bugün dinlen, kasların toparlansın.'}</div>
   </section>`;
 
   if (plan.type === 'strength') {
@@ -222,10 +239,9 @@ function renderToday(v) {
   }
 
   const intake = intakeFor(k), burned = burnedFor(k), target = targetKcal();
-  html += `<section class="grid3" style="margin-bottom:14px">
-    <div class="stat" style="--c:#2563eb"><div class="v">${fmt(intake)}</div><div class="l">Alınan kcal</div></div>
-    <div class="stat" style="--c:#ea580c"><div class="v">${fmt(burned)}</div><div class="l">Yakılan kcal</div></div>
-    <div class="stat" style="--c:#16a34a"><div class="v">${fmt(target + burned - intake)}</div><div class="l">Kalan kcal</div></div></section>`;
+  html += `<section class="card kcal">${kcalRing(intake, target + burned)}
+    <div class="klist"><div style="--c:#2456f5"><i></i>Alınan<b>${fmt(intake)}</b></div><div style="--c:#ff6b2c"><i></i>Yakılan<b>${fmt(burned)}</b></div><div style="--c:#d6d5e2"><i></i>Hedef<b>${fmt(target + burned)}</b></div>
+    <button class="btn sm" data-act="gotab" data-tab="food">Yemek ekle</button></div></section>`;
 
   if (plan.type !== 'rest') {
     html += `<section class="card"><h3>Yakılan kalori</h3>
@@ -285,6 +301,7 @@ function openMove(name, byId) {
     ${d.id === 'cardio' ? '' : `<button class="btn block primary" style="margin-top:14px" data-act="addone" data-id="${d.id}">+ Programa ekle</button>`}
     <a class="btn block" style="margin-top:8px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı YouTube'da ara</a>
     <button class="btn block ghost" data-act="close" style="margin-top:4px">Kapat</button>`);
+  $('#sheet').style.setProperty('--day', gc(d.group));
 }
 
 // ---------- Bluetooth nabız ----------
@@ -357,8 +374,8 @@ function openDay(k) {
       <button class="btn ${l.status === 'missed' ? 'sel-bad' : ''}" data-act="markday" data-k="${k}" data-v="missed">${I.x} Gitmedim</button></div>
     ${l.status ? `<button class="btn block ghost sm" data-act="markday" data-k="${k}" data-v="">İşareti kaldır</button>` : ''}
     <div class="grid2" style="margin-top:10px">
-      <div class="stat" style="--c:#ea580c"><div class="v">${fmt(burnedFor(k))}</div><div class="l">Yakılan kcal</div></div>
-      <div class="stat" style="--c:#2563eb"><div class="v">${fmt(intakeFor(k))}</div><div class="l">Alınan kcal</div></div></div>
+      <div class="stat" style="--c:#d9480f"><div class="v">${fmt(burnedFor(k))}</div><div class="l">Yakılan kcal</div></div>
+      <div class="stat" style="--c:#2456f5"><div class="v">${fmt(intakeFor(k))}</div><div class="l">Alınan kcal</div></div></div>
     <button class="btn block" style="margin-top:12px" data-act="editfood" data-k="${k}">Bu günün beslenmesini düzenle</button>`}
     <button class="btn block ghost" style="margin-top:6px" data-act="close">Kapat</button>`);
 }
@@ -367,20 +384,17 @@ function openDay(k) {
 function renderFood(v) {
   const k = foodDay, d = fromKey(k), l = S.log[k] || { food: [] };
   const intake = intakeFor(k), burned = burnedFor(k), target = targetKcal(), goal = target + burned;
-  const over = intake > goal, isToday = k === todayKey();
+  const isToday = k === todayKey();
   v.innerHTML = `<section class="card">
     <div class="row between" style="margin-bottom:12px">
       <button class="btn sm" data-act="foodnav" data-n="-1" aria-label="Önceki gün">‹</button>
       <div style="text-align:center"><div style="font-weight:800">${isToday ? 'Bugün' : DAY_NAMES[d.getDay()]}</div><div class="muted tiny">${fmtDate(d)}</div></div>
       <button class="btn sm" data-act="foodnav" data-n="1" ${isToday ? 'disabled' : ''} aria-label="Sonraki gün">›</button></div>
-    <div class="row between" style="align-items:flex-end"><div><div class="muted small" style="font-weight:600">Alınan / hedef</div><div style="font-size:28px;font-weight:800;letter-spacing:-.02em">${fmt(intake)} <span class="muted" style="font-size:15px;font-weight:600">/ ${fmt(goal)} kcal</span></div></div>
-      <div style="text-align:right"><div class="muted small" style="font-weight:600">Kalan</div><div style="font-size:22px;font-weight:800;color:${over ? 'var(--bad)' : 'var(--ok)'}">${fmt(goal - intake)}</div></div></div>
-    <div class="bar ${over ? 'bad' : ''}" style="margin:12px 0 8px;--day:var(--ok)"><i style="width:${Math.min(100, intake / goal * 100)}%"></i></div>
-    <div class="tiny muted" style="font-weight:600">Günlük ${fmt(target)} + antrenman ${fmt(burned)} kcal</div>
+    <div class="kcal">${kcalRing(intake, goal)}<div class="klist"><div style="--c:#2456f5"><i></i>Alınan<b>${fmt(intake)}</b></div><div style="--c:#d6d5e2"><i></i>Günlük hedef<b>${fmt(target)}</b></div><div style="--c:#ff6b2c"><i></i>Antrenman<b>+${fmt(burned)}</b></div></div></div>
   </section>
   <section class="grid2" style="margin-bottom:14px">
-    ${macroBox('Protein', proteinFor(k), proteinTarget(), '#db2777')}
-    ${macroBox('Karbonhidrat', carbFor(k), carbTarget(burned), '#d97706')}
+    ${macroBox('Protein', proteinFor(k), proteinTarget(), '#a3216f')}
+    ${macroBox('Karbonhidrat', carbFor(k), carbTarget(burned), '#b45309')}
   </section>
   <section class="card"><h3>Yemek ekle</h3>
     <input id="foodSearch" placeholder="Ara: yumurta, tavuk, pilav…" autocomplete="off">
@@ -392,8 +406,8 @@ function renderFood(v) {
   </section>
   <section class="card"><h3>Günün öğünleri</h3>
     ${(l.food || []).length ? `<div class="li tiny muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.04em"><span class="grow">Yemek</span><span class="mc">Prot.</span><span class="mc">Karb.</span><span class="mc">kcal</span><span style="width:30px"></span></div>` +
-      l.food.map((f, i) => `<div class="li"><div class="grow" style="font-weight:600">${esc(f.n)}</div><span class="mc" style="color:#db2777">${fmt1(f.p)} g</span><span class="mc" style="color:#d97706">${fmt1(f.c)} g</span><b class="mc">${fmt(f.kcal)}</b><button class="x" data-act="delfood" data-i="${i}" aria-label="Sil">×</button></div>`).join('') +
-      `<div class="li" style="border-top:2px solid var(--text);font-weight:800"><span class="grow">Günlük toplam</span><span class="mc" style="color:#db2777">${fmt1(proteinFor(k))} g</span><span class="mc" style="color:#d97706">${fmt1(carbFor(k))} g</span><span class="mc">${fmt(intake)}</span><span style="width:30px"></span></div>`
+      l.food.map((f, i) => `<div class="li"><div class="grow" style="font-weight:600">${esc(f.n)}</div><span class="mc" style="color:#a3216f">${fmt1(f.p)} g</span><span class="mc" style="color:#b45309">${fmt1(f.c)} g</span><b class="mc">${fmt(f.kcal)}</b><button class="x" data-act="delfood" data-i="${i}" aria-label="Sil">×</button></div>`).join('') +
+      `<div class="li" style="border-top:2px solid var(--text);font-weight:800"><span class="grow">Günlük toplam</span><span class="mc" style="color:#a3216f">${fmt1(proteinFor(k))} g</span><span class="mc" style="color:#b45309">${fmt1(carbFor(k))} g</span><span class="mc">${fmt(intake)}</span><span style="width:30px"></span></div>`
       : '<div class="muted small">Henüz bir şey eklenmedi.</div>'}
   </section>
   <section class="card"><div class="row between"><div><h3 style="margin:0 0 2px">Hesaplama</h3><div class="small muted">Bazal ${fmt(bmr())} · Günlük harcama ${fmt(tdee())} kcal</div></div><button class="btn sm" data-act="gotab" data-tab="settings">Profil</button></div></section>`;
@@ -456,14 +470,14 @@ function renderReport(v) {
   <section class="card"><div class="row between"><button class="btn sm" data-act="repnav" data-n="-1" aria-label="Önceki">‹</button><h2 style="margin:0">${label}</h2><button class="btn sm" data-act="repnav" data-n="1" aria-label="Sonraki">›</button></div></section>
   <section class="grid2" style="margin-bottom:14px">
     <div class="stat" style="--c:var(--brand)"><div class="v">${r.rate}<small>%</small> ${delta(r.rate, p.rate)}</div><div class="l">Devam oranı · ${r.done}/${r.planned} gün</div></div>
-    <div class="stat" style="--c:#7c3aed"><div class="v">${streak()} <small>gün</small></div><div class="l">Kesintisiz seri</div></div>
+    <div class="stat" style="--c:#7c2fe0"><div class="v">${streak()} <small>gün</small></div><div class="l">Kesintisiz seri</div></div>
     <div class="stat" style="--c:var(--ok)"><div class="v">${r.strength} <small>ağırlık</small> ${r.cardio} <small>kardiyo</small></div><div class="l">Yapılan antrenman</div></div>
     <div class="stat" style="--c:var(--bad)"><div class="v">${r.missed}</div><div class="l">Gidilmeyen${r.unmarked ? ` · ${r.unmarked} işaretsiz` : ''}</div></div>
-    <div class="stat" style="--c:#ea580c"><div class="v">${fmt(r.burned)} ${delta(r.burned, p.burned)}</div><div class="l">Yakılan kcal</div></div>
-    <div class="stat" style="--c:#0891b2"><div class="v">${fmt(avgIntake)}</div><div class="l">Günlük ort. alınan kcal</div></div>
+    <div class="stat" style="--c:#d9480f"><div class="v">${fmt(r.burned)} ${delta(r.burned, p.burned)}</div><div class="l">Yakılan kcal</div></div>
+    <div class="stat" style="--c:#0e7490"><div class="v">${fmt(avgIntake)}</div><div class="l">Günlük ort. alınan kcal</div></div>
   </section>
   <section class="card"><h3>Kalori</h3>${chartKcal(r.days)}
-    <div class="legend"><span><i style="background:#2563eb"></i>Alınan</span><span><i style="background:#f59e0b"></i>Yakılan</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div></section>
+    <div class="legend"><span><i style="background:#2456f5"></i>Alınan</span><span><i style="background:#ff6b2c"></i>Yakılan</span><span><i style="background:var(--soft);height:2px"></i>Hedef</span></div></section>
   <section class="card"><h3>Devam</h3>${attendanceStrip(r.days)}</section>
   <button class="btn block primary" data-act="share">${I.share} Raporu paylaş</button>`;
   v._summary = { label, r, avgIntake };
@@ -475,8 +489,8 @@ function chartKcal(days) {
   let bars = '';
   days.forEach((d, i) => {
     const x = i * bw, w = Math.max(1.5, bw * 0.34);
-    if (d.intake) bars += `<rect x="${x + bw * 0.14}" y="${y(d.intake)}" width="${w}" height="${H - pb - y(d.intake)}" rx="2" fill="#2563eb"><title>${fmtDate(d.d)}: ${fmt(d.intake)} kcal alındı</title></rect>`;
-    if (d.burned) bars += `<rect x="${x + bw * 0.14 + w + 1}" y="${y(d.burned)}" width="${w}" height="${H - pb - y(d.burned)}" rx="2" fill="#f59e0b"><title>${fmtDate(d.d)}: ${fmt(d.burned)} kcal yakıldı</title></rect>`;
+    if (d.intake) bars += `<rect x="${x + bw * 0.14}" y="${y(d.intake)}" width="${w}" height="${H - pb - y(d.intake)}" rx="2" fill="#2456f5"><title>${fmtDate(d.d)}: ${fmt(d.intake)} kcal alındı</title></rect>`;
+    if (d.burned) bars += `<rect x="${x + bw * 0.14 + w + 1}" y="${y(d.burned)}" width="${w}" height="${H - pb - y(d.burned)}" rx="2" fill="#ff6b2c"><title>${fmtDate(d.d)}: ${fmt(d.burned)} kcal yakıldı</title></rect>`;
     if (n <= 7 || i % 5 === 0) bars += `<text x="${x + bw / 2}" y="${H - 4}" text-anchor="middle">${n <= 7 ? DAY_SHORT[d.d.getDay()] : d.d.getDate()}</text>`;
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kalori grafiği"><line x1="0" x2="${W}" y1="${y(target)}" y2="${y(target)}" stroke="#cbd5e1" stroke-dasharray="4 4"/><text x="${W - 2}" y="${y(target) - 4}" text-anchor="end">${fmt(target)}</text>${bars}</svg>`;
@@ -514,14 +528,11 @@ function renderProgram(v) {
     </section>` +
     [1, 2, 3, 4, 5, 6, 0].map(i => {
       const p = planOf(w, i), c = dayColor(i, w);
-      return `<section class="card" style="--c:${c}"><div class="pday">
-        <div class="dot">${DAY_SHORT[i]}</div>
-        <div class="grow"><div class="row between"><div><div class="muted tiny" style="font-weight:700;letter-spacing:.05em;text-transform:uppercase">${DAY_NAMES[i]}${i === today && isCur ? ' · bugün' : ''}</div>
-          <div style="font-weight:800;font-size:17px">${esc(p.title)}</div></div>
-          <button class="btn sm" data-act="editday" data-i="${i}">Düzenle</button></div>
-        ${p.type === 'strength' ? `<ul class="plist">${p.exercises.map((e, j) => { const d = ANIM.find(e.name); return `<li><span class="pi">${j + 1}</span><button data-act="move" data-name="${esc(e.name)}">${esc(d ? d.name : e.name)}</button></li>`; }).join('')}</ul>`
-          : p.type === 'cardio' ? `<ul class="plist"><li><span class="pi">1</span><button data-act="move" data-name="Kardiyo">${p.minutes} dakika kardiyo</button></li></ul>` : '<div class="muted small" style="margin-top:4px">Dinlenme günü</div>'}
-        </div></div></section>`;
+      const satir = (ad, metin) => `<li><button data-act="move" data-name="${esc(ad)}"><span class="thumb">${ANIM.thumb(ANIM.find(ad))}</span><span class="grow">${esc(metin)}</span></button></li>`;
+      return `<section class="card pcard" style="--c:${c};--day:${c}"><div class="phead"><div class="grow"><div class="pd">${DAY_NAMES[i]}${i === today && isCur ? ' (bugün)' : ''}</div><div class="pt">${esc(p.title)}</div></div>
+          <button class="btn sm" data-act="editday" data-i="${i}" aria-label="${DAY_NAMES[i]} gününü düzenle">Düzenle</button></div>
+        ${p.type === 'strength' ? `<ul class="plist">${p.exercises.map(e => { const d = ANIM.find(e.name); return satir(e.name, d ? d.name : e.name); }).join('')}</ul>`
+          : p.type === 'cardio' ? `<ul class="plist">${satir('Kardiyo', p.minutes + ' dakika kardiyo')}</ul>` : '<div class="prest">Bugün antrenman yok, kasların toparlansın.</div>'}</section>`;
     }).join('') + `<div class="note">Tüm ağırlık hareketleri 3 set × 8 tekrar. Her hareketin son setinde zorlanana kadar devam et.</div>`;
 }
 function editDay(i) {
@@ -562,20 +573,22 @@ function libItems(group, q) {
   return ANIM.list().filter(d => (group === 'Tümü' || d.group === group) && (!q || (d.name + ' ' + (d.en || '') + ' ' + d.muscles).toLocaleLowerCase('tr').includes(q)));
 }
 function libGrid(items, act, sel = libSel) {
-  return items.length ? `<div class="lib">${items.map(d => `<div class="libw ${sel.has(d.id) ? 'sel' : ''}" data-w="${d.id}"><button class="libcard" data-act="${act}" data-id="${d.id}">
+  return items.length ? `<div class="lib">${items.map(d => `<div class="libw ${sel.has(d.id) ? 'sel' : ''}" data-w="${d.id}" style="--c:${gc(d.group)}"><button class="libcard" data-act="${act}" data-id="${d.id}">
       <div class="lthumb">${ANIM.thumb(d, true)}</div>
       <div class="lt">${esc(d.name)}</div><div class="ls">${esc(d.group)}</div></button>${d.id === 'cardio' ? '' : `<button class="lsel" data-act="${act === 'libopen' ? 'libsel' : act}" data-id="${d.id}" aria-pressed="${sel.has(d.id)}" aria-label="${esc(d.name)} seç">${sel.has(d.id) ? '✓' : '+'}</button>`}</div>`).join('')}</div>`
     : '<p class="muted small" style="text-align:center;margin:24px 0">Bu aramada hareket bulunamadı.</p>';
 }
 function libFilters(prefix) {
   return `<input id="${prefix}Q" placeholder="Hareket ara…" value="${esc(libQuery)}" autocomplete="off" style="margin-bottom:10px">
-    <div class="chips" style="margin-bottom:14px">${['Tümü', ...ANIM.GROUPS].map(g => `<button class="chip ${g === libGroup ? 'on' : ''}" data-act="${prefix}grp" data-g="${g}">${g}</button>`).join('')}</div>`;
+    <div class="chips gchips">${['Tümü', ...ANIM.GROUPS].map(g => `<button class="chip ${g === libGroup ? 'on' : ''}" style="--c:${gc(g)}" data-act="${prefix}grp" data-g="${g}">${g}</button>`).join('')}</div>`;
 }
+// yana kayan kas grubu şeridinde seçili olanı görünür tut
+function showGroup() { $$('.gchips').forEach(g => { const o = $('.on', g); if (o) g.scrollLeft = o.offsetLeft - (g.clientWidth - o.offsetWidth) / 2; }); }
 function renderLibrary(v) {
   const items = libItems(libGroup, libQuery);
   v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Hareket kütüphanesi</h2><div class="muted small">${ANIM.list().length} hareket · resme dokun, nasıl yapıldığını izle. Programına eklemek istediklerini <b>+</b> ile seç.</div></div>
     ${libFilters('lib')}<div id="libOut">${libGrid(items, 'libopen')}</div><div id="selBar"></div>`;
-  drawSelBar();
+  drawSelBar(); showGroup();
   $('#libQ').addEventListener('input', e => { libQuery = e.target.value; $('#libOut').innerHTML = libGrid(libItems(libGroup, libQuery), 'libopen'); });
 }
 // seçim çubuğu: en az bir hareket seçilince altta görünür
@@ -626,6 +639,7 @@ function openPicker(onPick, onBack) {
   const draw = () => {
     openSheet(`<div class="grab"></div><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Kütüphaneden seç</h2><button class="btn sm" data-act="pickback">‹ Geri</button></div>
       ${libFilters('pick')}<div id="pickOut">${libGrid(libItems(libGroup, libQuery), 'pickone', sel)}</div><div class="pickfoot"><button class="btn block primary" id="pickOk" data-act="pickok"></button></div>`); btn();
+    showGroup();
     $('#pickQ').addEventListener('input', e => { libQuery = e.target.value; $('#pickOut').innerHTML = libGrid(libItems(libGroup, libQuery), 'pickone', sel); });
   };
   openPicker.ctx = {
@@ -648,7 +662,7 @@ function renderSettings(v) {
     <label class="f">Aktivite düzeyi<select data-prof="activity">
       ${[[1.2, 'Hareketsiz (masa başı)'], [1.375, 'Hafif aktif (haftada 1-3 gün)'], [1.55, 'Orta aktif (haftada 3-5 gün)'], [1.725, 'Çok aktif (haftada 6-7 gün)'], [1.9, 'Ağır fiziksel iş + spor']].map(([a, t]) => `<option value="${a}" ${num(p.activity) === a ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="f">Hedef<select data-prof="goal"><option value="cut" ${p.goal === 'cut' ? 'selected' : ''}>Yağ yakmak (−500 kcal)</option><option value="maintain" ${p.goal === 'maintain' ? 'selected' : ''}>Kilomu korumak</option><option value="bulk" ${p.goal === 'bulk' ? 'selected' : ''}>Kas kazanmak (+300 kcal)</option></select></label>
-    <div class="grid3"><div class="stat" style="--c:#94a3b8"><div class="v" style="font-size:18px">${fmt(bmr())}</div><div class="l">Bazal</div></div><div class="stat" style="--c:#0891b2"><div class="v" style="font-size:18px">${fmt(tdee())}</div><div class="l">Günlük harcama</div></div><div class="stat" style="--c:var(--ok)"><div class="v" style="font-size:18px">${fmt(targetKcal())}</div><div class="l">Hedef kcal</div></div></div>
+    <div class="grid3"><div class="stat" style="--c:#94a3b8"><div class="v" style="font-size:18px">${fmt(bmr())}</div><div class="l">Bazal</div></div><div class="stat" style="--c:#0e7490"><div class="v" style="font-size:18px">${fmt(tdee())}</div><div class="l">Günlük harcama</div></div><div class="stat" style="--c:var(--ok)"><div class="v" style="font-size:18px">${fmt(targetKcal())}</div><div class="l">Hedef kcal</div></div></div>
     <p class="muted tiny" style="margin:12px 0 0">Mifflin-St Jeor formülüyle hesaplanan bir tahmindir; tıbbi öneri değildir.</p>
   </section>
   <section class="card"><h2>Hatırlatmalar</h2>
@@ -731,7 +745,7 @@ function scheduleReminder() {
 }
 
 // ---------- alt sayfa ----------
-function openSheet(html) { const s = $('#sheet'); s.innerHTML = html; s.scrollTop = 0; s.classList.add('open'); $('#sheetBg').classList.add('open'); }
+function openSheet(html) { const s = $('#sheet'); s.style.removeProperty('--day'); s.innerHTML = html; s.scrollTop = 0; s.classList.add('open'); $('#sheetBg').classList.add('open'); }
 function closeSheet() { $('#sheet').classList.remove('open'); $('#sheetBg').classList.remove('open'); setTimeout(() => { if (!$('#sheet').classList.contains('open')) $('#sheet').innerHTML = ''; }, 300); }
 $('#sheetBg').addEventListener('click', closeSheet);
 
