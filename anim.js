@@ -94,7 +94,7 @@ const ANIM = (() => {
   const EK = 'https://raw.githubusercontent.com/everkinetic/data/main/';
   for (const x of (typeof LIB_EXTRA !== 'undefined' ? LIB_EXTRA : [])) {
     const img = x.svg === false && x.web ? [EK + 'src/images-web/' + x.web + '-1.png', EK + 'src/images-web/' + x.web + '-2.png'] : [EK + 'dist/svg/' + x.ek + '-relaxation.svg', EK + 'dist/svg/' + x.ek + '-tension.svg'];
-    D['ek' + x.ek] = { id: 'ek' + x.ek, img, name: x.tr, en: x.en, group: x.group, muscles: x.muscles, steps: x.steps, tips: x.tips, credit: true };
+    D['ek' + x.ek] = { id: 'ek' + x.ek, img, name: x.tr, en: x.en, group: x.group, muscles: x.muscles, steps: x.steps, tips: x.tips, credit: true, video: 'video/ek' + x.ek };
   }
   const GROUPS = ['Göğüs', 'Omuz', 'Sırt', 'Biceps', 'Triceps', 'Bacak', 'Karın', 'Kardiyo'];
 
@@ -114,15 +114,19 @@ const ANIM = (() => {
     return null;
   }
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>';
+  const SURUM = '?v=5';                                                        // videolar yenilenince artır
+  const kucuk = (d, n) => d.video.replace('video/', 'video/k/') + '-' + n + '.jpg' + SURUM;
   // küçük resim: bitiş karesi; "live" ise üzerine gelince/dokununca iki kare sırayla oynar
-  const thumb = (d, live) => d && d.img
+  const thumb = (d, live) => d && d.video
+    ? `<img src="${kucuk(d, 1)}" alt="" loading="lazy">${live ? `<img src="${kucuk(d, 2)}" alt="" loading="lazy" class="f2">` : ''}`
+    : d && d.img
     ? (live && d.img.length > 1 ? `<img src="${d.img[0]}" alt="" loading="lazy"><img src="${d.img[1]}" alt="" loading="lazy" class="f2">` : `<img src="${d.img[d.img.length - 1]}" alt="" loading="lazy">`)
     : `<span class="noimg">${ICON}</span>`;
-  const CREDIT = 'Çizim: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> (Greg Priday), <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.tr" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
+  const CREDIT = 'Hareket verisi: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> (Greg Priday), <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.tr" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
   // büyük sahne: başlangıç ve bitiş kareleri üst üste, CSS ile sırayla görünür
   const anim = d => d && (d.video || (d.img && d.img.length > 1));
   const stage = d => d.video
-    ? `<video class="vid" autoplay loop muted playsinline preload="auto" poster="${d.video}.jpg?v=4"><source src="${d.video}.webm?v=4" type="video/webm"><source src="${d.video}.mp4?v=4" type="video/mp4"></video><div class="phase"><span class="p3">3D animasyon</span></div>`
+    ? `<video class="vid" autoplay loop muted playsinline preload="auto" poster="${d.video}.jpg${SURUM}"><source src="${d.video}.webm${SURUM}" type="video/webm"><source src="${d.video}.mp4${SURUM}" type="video/mp4"></video><div class="phase"><span class="p3">3D animasyon</span></div>${d.id === 'cardio' ? '' : '<div class="kasl"><span><i class="k1"></i>Çalışan kas</span><span><i class="k2"></i>Yardımcı</span></div>'}`
     : anim(d)
     ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}: başlangıç pozisyonu"><img src="${d.img[1]}" alt="${d.name}: bitiş pozisyonu" class="f2"></div><div class="phase"><span class="p1">Başlangıç</span><span class="p2">Bitiş</span></div>`
     : d.img ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}"></div>`

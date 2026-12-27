@@ -282,7 +282,8 @@ function openMove(name, byId) {
     <h3 style="margin-top:6px">Nasıl yapılır</h3>
     <ol class="steps">${d.steps.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
     <div class="tips"><b>Dikkat</b><ul>${d.tips.map(t => `<li>${esc(t)}</li>`).join('')}</ul></div>
-    <a class="btn block" style="margin-top:14px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı YouTube'da ara</a>
+    ${d.id === 'cardio' ? '' : `<button class="btn block primary" style="margin-top:14px" data-act="addone" data-id="${d.id}">+ Programa ekle</button>`}
+    <a class="btn block" style="margin-top:8px" href="${yt}" target="_blank" rel="noopener">${I.yt} Videolu anlatımı YouTube'da ara</a>
     <button class="btn block ghost" data-act="close" style="margin-top:4px">Kapat</button>`);
 }
 
@@ -544,7 +545,7 @@ function editDay(i) {
   };
   editDay.ctx = {
     exadd: () => { sync(); p.exercises.push(ex('')); draw(); },
-    pick: () => { sync(); openPicker(d => { p.exercises.push(ex(d.en || d.name)); draw(); }, draw); },
+    pick: () => { sync(); openPicker(ds => { for (const d of ds) p.exercises.push(ex(d.en || d.name)); draw(); }, draw); },
     exdel: j => { sync(); p.exercises.splice(j, 1); draw(); },
     exup: j => { sync(); if (j > 0) [p.exercises[j - 1], p.exercises[j]] = [p.exercises[j], p.exercises[j - 1]]; draw(); },
     type: () => { sync(); p.type = $('#pdType').value; if (p.type === 'strength' && !p.exercises.length) p.exercises.push(ex('')); if (p.type === 'cardio' && !p.minutes) p.minutes = 45; draw(); },
@@ -555,14 +556,15 @@ function editDay(i) {
 
 // ---------- KÜTÜPHANE ----------
 let libGroup = 'Tümü', libQuery = '';
+const libSel = new Set();                       // programa eklenmek üzere işaretlenen hareketler (kimlik)
 function libItems(group, q) {
   q = q.toLocaleLowerCase('tr');
   return ANIM.list().filter(d => (group === 'Tümü' || d.group === group) && (!q || (d.name + ' ' + (d.en || '') + ' ' + d.muscles).toLocaleLowerCase('tr').includes(q)));
 }
-function libGrid(items, act) {
-  return items.length ? `<div class="lib">${items.map(d => `<button class="libcard" data-act="${act}" data-id="${d.id}">
+function libGrid(items, act, sel = libSel) {
+  return items.length ? `<div class="lib">${items.map(d => `<div class="libw ${sel.has(d.id) ? 'sel' : ''}" data-w="${d.id}"><button class="libcard" data-act="${act}" data-id="${d.id}">
       <div class="lthumb">${ANIM.thumb(d, true)}</div>
-      <div class="lt">${esc(d.name)}</div><div class="ls">${esc(d.group)}</div></button>`).join('')}</div>`
+      <div class="lt">${esc(d.name)}</div><div class="ls">${esc(d.group)}</div></button>${d.id === 'cardio' ? '' : `<button class="lsel" data-act="${act === 'libopen' ? 'libsel' : act}" data-id="${d.id}" aria-pressed="${sel.has(d.id)}" aria-label="${esc(d.name)} seç">${sel.has(d.id) ? '✓' : '+'}</button>`}</div>`).join('')}</div>`
     : '<p class="muted small" style="text-align:center;margin:24px 0">Bu aramada hareket bulunamadı.</p>';
 }
 function libFilters(prefix) {
@@ -571,17 +573,65 @@ function libFilters(prefix) {
 }
 function renderLibrary(v) {
   const items = libItems(libGroup, libQuery);
-  v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Hareket kütüphanesi</h2><div class="muted small">${ANIM.list().length} hareket · üzerine gel ya da dokun, nasıl yapıldığını gör</div></div>
-    ${libFilters('lib')}<div id="libOut">${libGrid(items, 'libopen')}</div>`;
+  v.innerHTML = `<div class="sec-title" style="margin-top:4px"><h2>Hareket kütüphanesi</h2><div class="muted small">${ANIM.list().length} hareket · resme dokun, nasıl yapıldığını izle. Programına eklemek istediklerini <b>+</b> ile seç.</div></div>
+    ${libFilters('lib')}<div id="libOut">${libGrid(items, 'libopen')}</div><div id="selBar"></div>`;
+  drawSelBar();
   $('#libQ').addEventListener('input', e => { libQuery = e.target.value; $('#libOut').innerHTML = libGrid(libItems(libGroup, libQuery), 'libopen'); });
 }
+// seçim çubuğu: en az bir hareket seçilince altta görünür
+function drawSelBar() {
+  const b = $('#selBar'); if (!b) return;
+  b.innerHTML = libSel.size ? `<div class="selbar"><button class="btn sm ghost" data-act="selclear">Temizle</button><div class="grow"><b>${libSel.size}</b> hareket seçildi</div><button class="btn sm primary" data-act="seladd">Programa ekle</button></div>` : '';
+}
+function markCard(id, on) {
+  $$(`.libw[data-w="${id}"]`).forEach(w => { w.classList.toggle('sel', on); const b = $('.lsel', w); if (b) { b.textContent = on ? '✓' : '+'; b.setAttribute('aria-pressed', on); } });
+}
+// seçilen hareketleri hangi güne/günlere ekleyeceğini sorar
+function openAddTo(ids, onDone) {
+  const list = [...ids], days = new Set(); let w = progWeek != null && progWeek < S.weeks.length ? progWeek : weekIdx(new Date());
+  const draw = () => {
+    openSheet(`<div class="grab"></div><h2>Programa ekle</h2>
+      <div class="selist">${list.map(id => `<span class="chip">${esc(ANIM.D[id].name)}${list.length > 1 ? `<button data-act="addrm" data-id="${id}" aria-label="Çıkar">×</button>` : ''}</span>`).join('')}</div>
+      ${S.weeks.length > 1 ? `<h3>Hangi hafta?</h3><div class="wtabs">${S.weeks.map((_, i) => `<button class="${i === w ? 'on' : ''}" data-act="addweek" data-w="${i}">${weekName(i)}</button>`).join('')}</div>` : ''}
+      <h3>Hangi gün?</h3><p class="muted small" style="margin:0 0 8px">Birden fazla gün seçebilirsin.</p>
+      <div class="daypick">${[1, 2, 3, 4, 5, 6, 0].map(i => { const p = planOf(w, i), on = days.has(i); return `<button class="${on ? 'on' : ''}" style="--c:${dayColor(i, w)}" data-act="addday" data-i="${i}" aria-pressed="${on}"><b>${DAY_NAMES[i]}</b><span>${esc(p.title)}${p.type === 'strength' ? ' · ' + p.exercises.length + ' hareket' : ''}</span><i>${on ? '✓' : ''}</i></button>`; }).join('')}</div>
+      ${[...days].some(i => planOf(w, i).type !== 'strength') ? '<div class="note">Seçtiğin günlerden biri dinlenme ya da kardiyo günü. Eklersen ağırlık gününe dönüşür.</div>' : ''}
+      <div class="grid2" style="margin-top:16px"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="addok" ${days.size ? '' : 'disabled'}>Ekle</button></div>`);
+  };
+  openAddTo.ctx = {
+    rm: id => { list.splice(list.indexOf(id), 1); draw(); },
+    week: i => { w = i; days.clear(); draw(); },
+    day: i => { const y = $('#sheet').scrollTop; days.has(i) ? days.delete(i) : days.add(i); draw(); $('#sheet').scrollTop = y; },
+    ok: () => {
+      let n = 0, var_ = 0;
+      for (const i of days) {
+        const p = JSON.parse(JSON.stringify(planOf(w, i)));
+        if (p.type !== 'strength') { p.type = 'strength'; p.exercises = []; p.title = [...new Set(list.map(id => ANIM.D[id].group))].slice(0, 3).join(' + '); }
+        for (const id of list) {
+          const d = ANIM.D[id];
+          if (p.exercises.some(e => { const f = ANIM.find(e.name); return f && f.id === id; })) { var_++; continue; }
+          p.exercises.push(ex(d.en || d.name)); n++;
+        }
+        S.weeks[w].days[i] = p;
+      }
+      save(); closeSheet(); if (onDone) onDone(); progWeek = w; render();
+      toast(n ? `${n} hareket eklendi${var_ ? `, ${var_} tanesi zaten vardı` : ''}` : 'Bu hareketler o günde zaten var');
+    },
+  };
+  draw();
+}
 function openPicker(onPick, onBack) {
+  const sel = new Set();
+  const btn = () => { const b = $('#pickOk'); if (b) { b.disabled = !sel.size; b.textContent = sel.size ? `${sel.size} hareketi ekle` : 'Hareket seç'; } };
   const draw = () => {
     openSheet(`<div class="grab"></div><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Kütüphaneden seç</h2><button class="btn sm" data-act="pickback">‹ Geri</button></div>
-      ${libFilters('pick')}<div id="pickOut">${libGrid(libItems(libGroup, libQuery), 'pickone')}</div>`);
-    $('#pickQ').addEventListener('input', e => { libQuery = e.target.value; $('#pickOut').innerHTML = libGrid(libItems(libGroup, libQuery), 'pickone'); });
+      ${libFilters('pick')}<div id="pickOut">${libGrid(libItems(libGroup, libQuery), 'pickone', sel)}</div><div class="pickfoot"><button class="btn block primary" id="pickOk" data-act="pickok"></button></div>`); btn();
+    $('#pickQ').addEventListener('input', e => { libQuery = e.target.value; $('#pickOut').innerHTML = libGrid(libItems(libGroup, libQuery), 'pickone', sel); });
   };
-  openPicker.ctx = { onPick: id => { onPick(ANIM.D[id]); toast('Eklendi'); }, onBack, redraw: draw };
+  openPicker.ctx = {
+    onPick: id => { sel.has(id) ? sel.delete(id) : sel.add(id); markCard(id, sel.has(id)); btn(); },
+    onOk: () => { const n = sel.size; onPick([...sel].map(id => ANIM.D[id])); toast(`${n} hareket eklendi; Kaydet'e basmayı unutma`); },
+    onBack, redraw: draw };
   draw();
 }
 
@@ -738,6 +788,15 @@ document.addEventListener('click', async e => {
     case 'weekcur': setCurrentWeek(progWeek); save(); render(); toast(`Bu hafta artık ${weekName(progWeek)}`); break;
     case 'expick': editDay.ctx.pick(); break;
     case 'pickone': openPicker.ctx.onPick(t.dataset.id); break;
+    case 'pickok': openPicker.ctx.onOk(); break;
+    case 'libsel': { const id = t.dataset.id; libSel.has(id) ? libSel.delete(id) : libSel.add(id); markCard(id, libSel.has(id)); drawSelBar(); break; }
+    case 'selclear': libSel.clear(); render(); break;
+    case 'seladd': openAddTo(libSel, () => libSel.clear()); break;
+    case 'addone': openAddTo([t.dataset.id], () => libSel.delete(t.dataset.id)); break;
+    case 'addrm': openAddTo.ctx.rm(t.dataset.id); break;
+    case 'addweek': openAddTo.ctx.week(+t.dataset.w); break;
+    case 'addday': openAddTo.ctx.day(+t.dataset.i); break;
+    case 'addok': openAddTo.ctx.ok(); break;
     case 'pickback': openPicker.ctx.onBack(); break;
     case 'pickgrp': libGroup = t.dataset.g; openPicker.ctx.redraw(); break;
     case 'libgrp': libGroup = t.dataset.g; render(); break;
