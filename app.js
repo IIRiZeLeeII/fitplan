@@ -288,7 +288,6 @@ function openMove(name, byId) {
   }
   openSheet(`<div class="grab"></div>
     <div class="stage" id="stage">${ANIM.stage(d)}${ANIM.anim(d) ? '<span class="hint">Durdurmak için dokun</span>' : ''}</div>
-    ${d.credit ? `<div class="credit">${ANIM.CREDIT}</div>` : ''}
     <div class="row between" style="margin:14px 0 6px"><h2 style="margin:0">${esc(d.name)}</h2>${ANIM.anim(d) ? '<button class="btn sm" data-act="slow">Yavaş</button>' : ''}</div>
     <div class="muted small" style="margin-bottom:10px">${esc(name)}</div>
     <div style="margin-bottom:10px">${d.muscles.split(',').map(m => `<span class="tag">${esc(m.trim())}</span>`).join('')}</div>
@@ -571,7 +570,7 @@ const ES = [[/\b(flys|flye|flyes)\b/g, 'fly'], [/\bmachine\b/g, 'makine'], [/\b(
 const aranan = t => ES.reduce((m, [a, b]) => m.replace(a, b), sadeles(t));
 function libItems(group, q) {
   const kelime = aranan(q).split(/[^a-z0-9]+/).filter(Boolean).map(k => k.length > 5 ? k.replace(/(lari|leri|lar|ler|de|da|si|i)$/, '') : k);
-  const uyar = m => kelime.every(k => m.includes(k)), ad = d => aranan(d.name + ' ' + (d.en || ''));
+  const uyar = m => kelime.every(k => m.includes(k)), ad = d => aranan(d.name + ' ' + (d.en || '') + ' ' + (d.ara || ''));
   const l = ANIM.list().filter(d => (group === 'Tümü' || d.group === group) && uyar(ad(d) + ' ' + aranan(d.group + ' ' + d.muscles)));
   return kelime.length ? [...l.filter(d => uyar(ad(d))), ...l.filter(d => !uyar(ad(d)))] : l; // adı uyanlar önce
 }
@@ -686,7 +685,9 @@ function renderSettings(v) {
     <p class="muted small" style="margin-top:0">Kayıtların hesabında saklanır; başka telefonda giriş yapınca programın gelir. İstersen ayrıca yedek dosyası da indirebilirsin.</p>
     <div class="grid2"><button class="btn" data-act="export">Yedek indir</button><label class="btn">Yedek yükle<input type="file" accept="application/json" id="importFile" hidden></label></div>
     <button class="btn block danger" style="margin-top:10px" data-act="reset">Programı varsayılana döndür</button>
-  </section>  <button class="btn block ghost" data-act="gotab" data-tab="today">‹ Geri</button>`;
+  </section>
+  <div class="credit">${ANIM.CREDIT}</div>
+  <button class="btn block ghost" data-act="gotab" data-tab="today">‹ Geri</button>`;
   $$('[data-prof]', v).forEach(el => el.addEventListener('change', () => { const f = el.dataset.prof; S.profile[f] = (f === 'sex' || f === 'goal') ? el.value : num(el.value); save(); render(); }));
   $('#remindTime').addEventListener('change', e => { S.settings.remindTime = e.target.value; save(); scheduleReminder(); toast('Hatırlatma saati kaydedildi'); });
   $('#importFile').addEventListener('change', importData); INDIR.ciz();

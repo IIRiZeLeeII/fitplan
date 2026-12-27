@@ -5,7 +5,7 @@ const SUNUCU = 'https://adochktxdckvuffrwhhf.supabase.co';
 const SUNUCU_ANAHTARI = 'sb_publishable_P_ZR1_VSOtfBTYZqHmFdZg_zWpfdbTe'; // herkese açık anahtar: yalnızca oturum denetleyen fp_... işlevlerini çağırabilir
 
 const UYE = (() => {
-  const OTURUM = 'fitplan.oturum', ESKI = 'fitplan.v1';
+  const OTURUM = 'fitplan.oturum', SONAD = 'fitplan.sonad', ESKI = 'fitplan.v1';
   const HATA = {
     yanlis: 'Ad, soyad ya da şifre yanlış. Kontrol edip tekrar dene.',
     cok_deneme: 'Çok fazla yanlış deneme oldu. 15 dakika sonra tekrar dene.',
@@ -73,7 +73,7 @@ const UYE = (() => {
     if (o !== oturum) return;
     agVar = r.hata !== 'ag'; durumYaz();
     if (r.hata) { if (r.hata !== 'ag') engelle(r.hata); return r.hata; }
-    oturum.uye = r.uye; delete oturum.engel; yaz(OTURUM, oturum); basligiAyarla();
+    oturum.uye = r.uye; delete oturum.engel; yaz(OTURUM, oturum); yaz(SONAD, { ad: r.uye.ad, soyad: r.uye.soyad }); basligiAyarla();
     if (!acik) { basla(); return; }
     if (esit.kirli) { gonder(); return; }
     if (r.surum !== esit.surum && r.veri && n === degisim && sayfaBos()) {
@@ -88,7 +88,18 @@ const UYE = (() => {
   }
 
   // ---------- açılış ----------
-  function kilit(var_) { document.body.classList.toggle('kilitli', var_); if (var_) window.scrollTo(0, 0); }
+  // giriş ekranlarının canlı arka planı: önce resim, sonra sessiz döngü videosu (az hareket ya da veri tasarrufu isteyene yalnız resim)
+  function zemin(var_) {
+    let z = $('#gzemin');
+    if (!var_) { z?.remove(); return; }
+    if (z) return;
+    z = document.createElement('div'); z.id = 'gzemin'; z.setAttribute('aria-hidden', 'true');
+    const sade = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+    z.innerHTML = '<img src="giris.jpg" alt="">' + (sade ? '' : '<video autoplay loop muted playsinline poster="giris.jpg"><source src="giris.webm" type="video/webm"><source src="giris.mp4" type="video/mp4"></video>');
+    const v = z.querySelector('video'); if (v) { v.muted = true; v.addEventListener('playing', () => v.classList.add('hazir'), { once: true }); }
+    document.body.prepend(z);
+  }
+  function kilit(var_) { document.body.classList.toggle('kilitli', var_); zemin(var_); if (var_) window.scrollTo(0, 0); }
   function basligiAyarla() { $('#btnYonetici').hidden = !oturum?.uye.yonetici; }
   function basla() {
     S = hazirla(oku(veriAnahtari())); esit = oku(esitAnahtari()) || { surum: 0, kirli: true, temel: null };
@@ -106,17 +117,17 @@ const UYE = (() => {
   }
   // bu telefonda ilk giriş: üyenin kaydını sunucudan getir
   async function icerikGetir() {
-    kilit(true); $('#view').innerHTML = '<div class="gkart"><p class="muted" role="status">Programın yükleniyor…</p></div>';
+    kilit(true); $('#view').innerHTML = kapak + '<div class="gkart"><p class="muted" role="status">Programın yükleniyor…</p></div>';
     const r = await cagir('fp_oku', { p_oturum: oturum.anahtar });
     if (r.hata) {
       if (r.hata !== 'ag') { engelle(r.hata); return; }
-      $('#view').innerHTML = `<div class="gkart"><h2>Programın yüklenemedi</h2><p class="muted">${mesaj('ag')}</p><button class="btn block primary" data-act="utekrar">Tekrar dene</button></div>`; return;
+      $('#view').innerHTML = `${kapak}<div class="gkart"><h2>Programın yüklenemedi</h2><p class="muted">${mesaj('ag')}</p><button class="btn block primary" data-act="utekrar">Tekrar dene</button></div>`; return;
     }
     oturum.uye = r.uye; yaz(OTURUM, oturum);
     const eski = oku(ESKI); hesapta = r;
     if (eski && (eski.weeks || eski.program)) {
       const gun = Object.values(eski.log || {}).filter(l => l && l.status).length;
-      $('#view').innerHTML = `<div class="gkart"><h2>Bu telefonda eski bir program var</h2>
+      $('#view').innerHTML = `${kapak}<div class="gkart"><h2>Bu telefonda eski bir program var</h2>
         <p class="muted">${gun ? `İçinde ${gun} günlük kayıt da var. ` : ''}${esc(oturum.uye.ad)} ${esc(oturum.uye.soyad)} hesabında ${r.veri ? 'şu anki program yerine bu kullanılsın mı?' : 'bu program kullanılsın mı?'}</p>
         <button class="btn block primary" data-act="ueski" data-v="1">Evet, bu telefondakini kullan</button>
         <button class="btn block" style="margin-top:10px" data-act="ueski" data-v="">Hayır, ${r.veri ? 'hesabımdakini kullan' : 'hazır programla başla'}</button></div>`; return;
@@ -129,12 +140,16 @@ const UYE = (() => {
     S = hazirla(hesapta.veri); esit = { surum: hesapta.surum, kirli: false, temel: JSON.parse(JSON.stringify(S)) }; yerelYaz(); basla();
   }
   function ilkKayit(d) { S = hazirla(d); esit = { surum: hesapta.surum, kirli: true, temel: null }; yerelYaz(); basla(); }
-  function girdi(r) { oturum = { anahtar: r.oturum, uye: r.uye }; yaz(OTURUM, oturum); acilis(); }
+  function girdi(r) {
+    oturum = { anahtar: r.oturum, uye: r.uye }; yaz(OTURUM, oturum); yaz(SONAD, { ad: r.uye.ad, soyad: r.uye.soyad });
+    navigator.storage?.persist?.().catch(() => {}); // giriş kalıcı olsun: telefon yer açarken silmesin
+    acilis();
+  }
 
   // ---------- giriş ekranları ----------
   const alan = (id, etiket, ek = '') => `<label class="f" for="${id}">${etiket}<input id="${id}" ${ek}></label>`;
   const sifreAlani = (id, etiket, ek) => `<div class="f2w"><label class="f" for="${id}">${etiket}<input id="${id}" type="password" maxlength="64" ${ek}></label><button type="button" class="goster" data-act="ugoster" data-id="${id}" aria-pressed="false">Göster</button></div>`;
-  const kapak = '<div class="gkapak"><img src="' + ANIM.kapak(ANIM.D.overheadPress) + '" alt=""><div><b>FitPlan</b><span>Programın, takibin ve 3D hareketlerin tek yerde</span></div></div>';
+  const kapak = '<div class="gkapak"><i><svg viewBox="0 0 24 24"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg></i><b>FitPlan</b><span>Programın, takibin ve 3D hareketlerin tek yerde</span></div>';
   function form(html, gonderince) {
     kilit(true); $('#view').innerHTML = html;
     $('#gform').addEventListener('submit', async e => {
@@ -144,17 +159,24 @@ const UYE = (() => {
       if (hata && $('#ghata')) { d.disabled = false; d.textContent = yazi; $('#ghata').textContent = hata; }
     });
   }
+  // tarayıcının şifre kaydı tek bir kullanıcı adı ister: gizli gKul alanı "Ad Soyad" taşır, dolunca iki kutuya bölünür
   function girisEkrani(not = '') {
+    const son = oku(SONAD) || {};
     form(`${kapak}<form class="gkart" id="gform"><h2>Giriş yap</h2>
-      <div class="grid2">${alan('gAd', 'Ad', 'autocomplete="given-name" autocapitalize="words" required maxlength="40"')}${alan('gSoyad', 'Soyad', 'autocomplete="family-name" autocapitalize="words" required maxlength="40"')}</div>
+      <input class="gkul" id="gKul" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" value="${esc([son.ad, son.soyad].filter(Boolean).join(' '))}">
+      <div class="grid2">${alan('gAd', 'Ad', `autocomplete="given-name" autocapitalize="words" required maxlength="40" value="${esc(son.ad || '')}"`)}${alan('gSoyad', 'Soyad', `autocomplete="family-name" autocapitalize="words" required maxlength="40" value="${esc(son.soyad || '')}"`)}</div>
       ${sifreAlani('gSifre', 'Şifre', 'autocomplete="current-password" required')}
       <p class="ghata" id="ghata" role="alert">${esc(not)}</p>
       <button class="btn block primary" type="submit">Giriş yap</button>
-      <p class="muted small" style="margin:14px 0 0;text-align:center">Üyeliğin yoksa ya da şifreni unuttuysan yöneticine haber ver.</p></form>`, async () => {
+      <p class="muted small" style="margin:14px 0 0;text-align:center">Girişin bu telefonda hatırlanır, çıkış yapmadıkça şifre tekrar sorulmaz.</p>
+      <p class="muted small" style="margin:8px 0 0;text-align:center">Üyeliğin yoksa ya da şifreni unuttuysan yöneticine haber ver.</p></form>`, async () => {
       const r = await cagir('fp_giris', { p_ad: $('#gAd').value, p_soyad: $('#gSoyad').value, p_sifre: $('#gSifre').value });
       if (r.hata) return mesaj(r.hata);
       girdi(r);
     });
+    const kul = $('#gKul'), esle = () => { kul.value = `${$('#gAd').value.trim()} ${$('#gSoyad').value.trim()}`.trim(); };
+    $('#gAd').addEventListener('input', esle); $('#gSoyad').addEventListener('input', esle);
+    kul.addEventListener('input', () => { const p = kul.value.trim().split(/\s+/); if (p.length > 1) { $('#gSoyad').value = p.pop(); $('#gAd').value = p.join(' '); } });
   }
   function kurulumEkrani(kod) {
     form(`${kapak}<form class="gkart" id="gform"><h2>Yönetici hesabını oluştur</h2>

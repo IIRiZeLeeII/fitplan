@@ -100,8 +100,10 @@ const ANIM = (() => {
   const EK = 'https://raw.githubusercontent.com/everkinetic/data/main/';
   for (const x of (typeof LIB_EXTRA !== 'undefined' ? LIB_EXTRA : [])) {
     const img = x.svg === false && x.web ? [EK + 'src/images-web/' + x.web + '-1.png', EK + 'src/images-web/' + x.web + '-2.png'] : [EK + 'dist/svg/' + x.ek + '-relaxation.svg', EK + 'dist/svg/' + x.ek + '-tension.svg'];
-    D['ek' + x.ek] = { id: 'ek' + x.ek, img, name: x.tr, en: x.en, group: x.group, muscles: x.muscles, steps: x.steps, tips: x.tips, credit: true, video: 'video/ek' + x.ek };
+    D['ek' + x.ek] = { id: 'ek' + x.ek, img, name: x.tr, en: x.en, group: x.group, muscles: x.muscles, steps: x.steps, tips: x.tips, video: 'video/ek' + x.ek };
   }
+  // FitPlan'ın kendi yeni hareketleri — yeni_liste.js
+  for (const x of (typeof LIB_YENI !== 'undefined' ? LIB_YENI : [])) D[x.id] = { ...x, img: null, video: 'video/' + x.id };
   const GROUPS = ['Göğüs', 'Omuz', 'Sırt', 'Biceps', 'Triceps', 'Bacak', 'Karın', 'Kardiyo'];
 
   const MATCH = [
@@ -121,7 +123,7 @@ const ANIM = (() => {
     return null;
   }
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>';
-  const SURUM = '?v=5';                                                        // videolar yenilenince artır
+  const SURUM = '?v=6';                                                        // videolar yenilenince artır
   // iPhone/Safari mp4'ü, diğerleri daha küçük olan webm'i kullanır; internetsiz kullanım için de yalnızca bu tür iner
   const MP4 = /^Apple/.test(navigator.vendor || '') || !document.createElement('video').canPlayType('video/webm');
   const BICIM = MP4 ? ['mp4', 'webm'] : ['webm', 'mp4'];
@@ -134,11 +136,11 @@ const ANIM = (() => {
     : d && d.img
     ? (live && d.img.length > 1 ? `<img src="${d.img[0]}" alt="" loading="lazy"><img src="${d.img[1]}" alt="" loading="lazy" class="f2">` : `<img src="${d.img[d.img.length - 1]}" alt="" loading="lazy">`)
     : `<span class="noimg">${ICON}</span>`;
-  const CREDIT = 'Hareket verisi: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> (Greg Priday), <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.tr" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
+  const CREDIT = 'Bazı hareketlerin listesi: <a href="https://github.com/everkinetic/data" target="_blank" rel="noopener">Everkinetic</a> (Greg Priday), <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.tr" target="_blank" rel="noopener">CC BY-SA 4.0</a>';
   // büyük sahne: başlangıç ve bitiş kareleri üst üste, CSS ile sırayla görünür
   const anim = d => d && (d.video || (d.img && d.img.length > 1));
   const stage = d => d.video
-    ? `<video class="vid" autoplay loop muted playsinline preload="auto" poster="${kapak(d)}">${BICIM.map(b => `<source src="${d.video}.${b}${SURUM}" type="video/${b}">`).join('')}</video><div class="phase"><span class="p3">3D animasyon</span></div>${d.id === 'cardio' ? '' : '<div class="kasl"><span><i class="k1"></i>Çalışan kas</span><span><i class="k2"></i>Yardımcı</span></div>'}`
+    ? `<video class="vid" autoplay loop muted playsinline preload="auto" poster="${kapak(d)}">${BICIM.map(b => `<source src="${d.video}.${b}${SURUM}" type="video/${b}">`).join('')}</video><div class="phase"><span class="p3">3D animasyon</span></div>${d.group === 'Kardiyo' ? '' : '<div class="kasl"><span><i class="k1"></i>Çalışan kas</span><span><i class="k2"></i>Yardımcı</span></div>'}`
     : anim(d)
     ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}: başlangıç pozisyonu"><img src="${d.img[1]}" alt="${d.name}: bitiş pozisyonu" class="f2"></div><div class="phase"><span class="p1">Başlangıç</span><span class="p2">Bitiş</span></div>`
     : d.img ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}"></div>`
