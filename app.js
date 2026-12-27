@@ -157,7 +157,7 @@ let foodDay = todayKey();
 function go(tab) {
   TAB = tab;
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
-  render(); window.scrollTo(0, 0);
+  render(); window.scrollTo(0, 0); gecmis();
 }
 function render() {
   if (!UYE.acikMi()) return; // giriş yapılmadan hiçbir ekran çizilmez
@@ -208,7 +208,7 @@ function renderToday(v) {
   if (plan.type !== 'rest' && !status && late) html += `<div class="banner">Bugün ${esc(plan.title)} günü ve henüz işaretlenmedi.</div>`;
 
   const ilk = plan.type === 'rest' ? null : ANIM.find(plan.type === 'cardio' ? 'Kardiyo' : plan.exercises[0]?.name);
-  html += weekStrip(d) + `<section class="hero${plan.type === 'rest' ? ' rest' : ''}">${ilk && ilk.video ? `<img src="${ilk.video}.jpg" alt="">` : ''}
+  html += weekStrip(d) + `<section class="hero${plan.type === 'rest' ? ' rest' : ''}">${ilk && ilk.video ? `<img src="${ANIM.kapak(ilk)}" alt="">` : ''}
     ${status === 'done' ? '<span class="status" style="color:var(--ok)">Tamamlandı</span>' : status === 'missed' ? '<span class="status" style="color:var(--bad)">Gidilmedi</span>' : ''}
     <div class="eyebrow">Bugün, ${plan.type === 'rest' ? 'mola' : typeName(plan.type).toLocaleLowerCase('tr') + ' günü'}</div>
     <div class="title">${esc(plan.title)}</div>
@@ -565,9 +565,15 @@ function editDay(i) {
 // ---------- KÜTÜPHANE ----------
 let libGroup = 'Tümü', libQuery = '';
 const libSel = new Set();                       // programa eklenmek üzere işaretlenen hareketler (kimlik)
+// arama: Türkçe harf ve ek farkına takılmaz, kelimelerin sırası önemsizdir ("makine göğüs fly" bulur)
+const sadeles = t => t.toLocaleLowerCase('tr').replace(/[ığüşöçâîû]/g, c => 'igusocaiu'['ığüşöçâîû'.indexOf(c)]);
+const ES = [[/\b(flys|flye|flyes)\b/g, 'fly'], [/\bmachine\b/g, 'makine'], [/\b(dumbell|dumbel|dumbbell)\b/g, 'dambil'], [/\bcable\b/g, 'kablo'], [/\bomuzlar\b/g, 'omuz'], [/\bmakina/g, 'makine'], [/\b(kelebek|butterfly)\b/g, 'pec deck']];
+const aranan = t => ES.reduce((m, [a, b]) => m.replace(a, b), sadeles(t));
 function libItems(group, q) {
-  q = q.toLocaleLowerCase('tr');
-  return ANIM.list().filter(d => (group === 'Tümü' || d.group === group) && (!q || (d.name + ' ' + (d.en || '') + ' ' + d.muscles).toLocaleLowerCase('tr').includes(q)));
+  const kelime = aranan(q).split(/[^a-z0-9]+/).filter(Boolean).map(k => k.length > 5 ? k.replace(/(lari|leri|lar|ler|de|da|si|i)$/, '') : k);
+  const uyar = m => kelime.every(k => m.includes(k)), ad = d => aranan(d.name + ' ' + (d.en || ''));
+  const l = ANIM.list().filter(d => (group === 'Tümü' || d.group === group) && uyar(ad(d) + ' ' + aranan(d.group + ' ' + d.muscles)));
+  return kelime.length ? [...l.filter(d => uyar(ad(d))), ...l.filter(d => !uyar(ad(d)))] : l; // adı uyanlar önce
 }
 function libGrid(items, act, sel = libSel) {
   return items.length ? `<div class="lib">${items.map(d => `<div class="libw ${sel.has(d.id) ? 'sel' : ''}" data-w="${d.id}" style="--c:${gc(d.group)}"><button class="libcard" data-act="${act}" data-id="${d.id}">
@@ -597,7 +603,7 @@ function markCard(id, on) {
   $$(`.libw[data-w="${id}"]`).forEach(w => { w.classList.toggle('sel', on); const b = $('.lsel', w); if (b) { b.textContent = on ? '✓' : '+'; b.setAttribute('aria-pressed', on); } });
 }
 // seçilen hareketleri hangi güne/günlere ekleyeceğini sorar
-function openAddTo(ids, onDone) {
+function openAddTo(ids, onDone, ust) {
   const list = [...ids], days = new Set(); let w = progWeek != null && progWeek < S.weeks.length ? progWeek : weekIdx(new Date());
   const draw = () => {
     openSheet(`<div class="grab"></div><h2>Programa ekle</h2>
@@ -606,7 +612,7 @@ function openAddTo(ids, onDone) {
       <h3>Hangi gün?</h3><p class="muted small" style="margin:0 0 8px">Birden fazla gün seçebilirsin.</p>
       <div class="daypick">${[1, 2, 3, 4, 5, 6, 0].map(i => { const p = planOf(w, i), on = days.has(i); return `<button class="${on ? 'on' : ''}" style="--c:${dayColor(i, w)}" data-act="addday" data-i="${i}" aria-pressed="${on}"><b>${DAY_NAMES[i]}</b><span>${esc(p.title)}${p.type === 'strength' ? ' · ' + p.exercises.length + ' hareket' : ''}</span><i>${on ? '✓' : ''}</i></button>`; }).join('')}</div>
       ${[...days].some(i => planOf(w, i).type !== 'strength') ? '<div class="note">Seçtiğin günlerden biri dinlenme ya da kardiyo günü. Eklersen ağırlık gününe dönüşür.</div>' : ''}
-      <div class="grid2" style="margin-top:16px"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="addok" ${days.size ? '' : 'disabled'}>Ekle</button></div>`);
+      <div class="grid2" style="margin-top:16px"><button class="btn" data-act="close">Vazgeç</button><button class="btn primary" data-act="addok" ${days.size ? '' : 'disabled'}>Ekle</button></div>`, ust);
   };
   openAddTo.ctx = {
     rm: id => { list.splice(list.indexOf(id), 1); draw(); },
@@ -635,7 +641,7 @@ function openPicker(onPick, onBack) {
   const btn = () => { const b = $('#pickOk'); if (b) { b.disabled = !sel.size; b.textContent = sel.size ? `${sel.size} hareketi ekle` : 'Hareket seç'; } };
   const draw = () => {
     openSheet(`<div class="grab"></div><div class="row between" style="margin-bottom:10px"><h2 style="margin:0">Kütüphaneden seç</h2><button class="btn sm" data-act="pickback">‹ Geri</button></div>
-      ${libFilters('pick')}<div id="pickOut">${libGrid(libItems(libGroup, libQuery), 'pickone', sel)}</div><div class="pickfoot"><button class="btn block primary" id="pickOk" data-act="pickok"></button></div>`); btn();
+      ${libFilters('pick')}<div id="pickOut">${libGrid(libItems(libGroup, libQuery), 'pickone', sel)}</div><div class="pickfoot"><button class="btn block primary" id="pickOk" data-act="pickok"></button></div>`, onBack); btn();
     showGroup();
     $('#pickQ').addEventListener('input', e => { libQuery = e.target.value; $('#pickOut').innerHTML = libGrid(libItems(libGroup, libQuery), 'pickone', sel); });
   };
@@ -650,7 +656,7 @@ function openPicker(onPick, onBack) {
 function renderSettings(v) {
   const p = S.profile, st = S.settings;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-  v.innerHTML = UYE.hesapKarti() + `<section class="card"><h2>Profil</h2>
+  v.innerHTML = UYE.hesapKarti() + INDIR.kart() + `<section class="card"><h2>Profil</h2>
     <div class="grid2">
       <label class="f">Cinsiyet<select data-prof="sex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Erkek</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Kadın</option></select></label>
       <label class="f">Yaş<input inputmode="numeric" data-prof="age" value="${p.age}"></label>
@@ -683,7 +689,7 @@ function renderSettings(v) {
   </section>  <button class="btn block ghost" data-act="gotab" data-tab="today">‹ Geri</button>`;
   $$('[data-prof]', v).forEach(el => el.addEventListener('change', () => { const f = el.dataset.prof; S.profile[f] = (f === 'sex' || f === 'goal') ? el.value : num(el.value); save(); render(); }));
   $('#remindTime').addEventListener('change', e => { S.settings.remindTime = e.target.value; save(); scheduleReminder(); toast('Hatırlatma saati kaydedildi'); });
-  $('#importFile').addEventListener('change', importData);
+  $('#importFile').addEventListener('change', importData); INDIR.ciz();
 }
 function exportData() { download(new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' }), `fitplan-yedek-${todayKey()}.json`); }
 function importData(e) {
@@ -742,8 +748,33 @@ function scheduleReminder() {
 }
 
 // ---------- alt sayfa ----------
-function openSheet(html) { const s = $('#sheet'); s.style.removeProperty('--day'); s.innerHTML = html; s.scrollTop = 0; s.classList.add('open'); $('#sheetBg').classList.add('open'); }
-function closeSheet() { $('#sheet').classList.remove('open'); $('#sheetBg').classList.remove('open'); setTimeout(() => { if (!$('#sheet').classList.contains('open')) $('#sheet').innerHTML = ''; }, 300); }
+let ustSayfa = null; // iç içe açılan sayfada geri gidince çağrılır (bir önceki sayfayı yeniden açar)
+function openSheet(html, ust) { const s = $('#sheet'); s.style.removeProperty('--day'); s.innerHTML = html; s.scrollTop = 0; s.classList.add('open'); $('#sheetBg').classList.add('open'); ustSayfa = ust || null; gecmis(); }
+function closeSheet() { $('#sheet').classList.remove('open'); $('#sheetBg').classList.remove('open'); ustSayfa = null; gecmis(); setTimeout(() => { if (!$('#sheet').classList.contains('open')) $('#sheet').innerHTML = ''; }, 300); }
+
+// ---------- telefonun geri tuşu ----------
+// Açık her ekran tarayıcı geçmişinde bir basamaktır: Bugün 0, diğer sekmeler +1, açık sayfa +1, onun içinden açılan +1.
+// Geri tuşu bir basamak iner; düğmeyle kapatılan ekranın basamağı da geçmişten silinir.
+let basamak = history.state?.fp || 0, geriAlinan = false, gecmisSaat = 0;
+const olmasiGereken = () => (UYE.acikMi() && TAB !== 'today' ? 1 : 0) + ($('#sheet').classList.contains('open') ? (ustSayfa ? 2 : 1) : 0);
+function gecmis() { clearTimeout(gecmisSaat); gecmisSaat = setTimeout(gecmisEsitle, 0); }
+function gecmisEsitle() {
+  if (geriAlinan) return; // önceki geri alma bitince popstate yeniden çağırır
+  const n = olmasiGereken();
+  while (basamak < n) history.pushState({ fp: ++basamak }, '');
+  if (basamak > n) { geriAlinan = true; history.go(n - basamak); }
+}
+window.addEventListener('popstate', e => {
+  basamak = e.state?.fp || 0;
+  if (geriAlinan) geriAlinan = false;
+  else while (olmasiGereken() > basamak) {
+    if (ustSayfa) { const f = ustSayfa; ustSayfa = null; f(); }
+    else if ($('#sheet').classList.contains('open')) closeSheet();
+    else go('today');
+  }
+  gecmis();
+});
+window.addEventListener('load', gecmis);
 $('#sheetBg').addEventListener('click', closeSheet);
 
 // ---------- olaylar ----------
@@ -764,6 +795,7 @@ document.addEventListener('click', async e => {
     case 'gotab': closeSheet(); go(t.dataset.tab); break;
     case 'close': closeSheet(); break;
     case 'move': openMove(t.dataset.name); break;
+    case 'medya': INDIR.basla(true); break;
     case 'slow': { const st = $('#stage'); if (!st) break; const slow = st.classList.toggle('is-slow'); const v = $('video', st); if (v) v.playbackRate = slow ? 0.5 : 1; t.textContent = slow ? 'Normal hız' : 'Yavaş'; t.classList.toggle('primary', slow); break; }
     case 'mark': { const l = dayLog(k, true); l.status = l.status === t.dataset.v ? null : t.dataset.v; save(); render(); if (l.status === 'done') { vibrate(60); toast('Kaydedildi, iyi iş!'); } break; }
     case 'markday': { const l = dayLog(t.dataset.k, true); l.status = t.dataset.v || null; save(); closeSheet(); render(); break; }
@@ -803,7 +835,7 @@ document.addEventListener('click', async e => {
     case 'libsel': { const id = t.dataset.id; libSel.has(id) ? libSel.delete(id) : libSel.add(id); markCard(id, libSel.has(id)); drawSelBar(); break; }
     case 'selclear': libSel.clear(); render(); break;
     case 'seladd': openAddTo(libSel, () => libSel.clear()); break;
-    case 'addone': openAddTo([t.dataset.id], () => libSel.delete(t.dataset.id)); break;
+    case 'addone': { const id = t.dataset.id; openAddTo([id], () => libSel.delete(id), () => openMove(null, id)); break; }
     case 'addrm': openAddTo.ctx.rm(t.dataset.id); break;
     case 'addweek': openAddTo.ctx.week(+t.dataset.w); break;
     case 'addday': openAddTo.ctx.day(+t.dataset.i); break;

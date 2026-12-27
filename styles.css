@@ -276,6 +276,9 @@ body:has(.selbar) .toast{bottom:calc(var(--tabh) + 86px + env(safe-area-inset-bo
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 
 /* üyelik: giriş ekranı ve yönetici paneli */
+.btn.wa{background:#0b7a45;border-color:transparent;color:#fff}
+.medcubuk{height:8px;border-radius:99px;background:var(--line,#e5e3ee);overflow:hidden;margin-top:12px}.medcubuk i{display:block;height:100%;width:0;border-radius:99px;background:#0b7a45;transition:width .2s}
+.elle{margin:0 0 14px}.elle summary{cursor:pointer;padding:10px 0;font-size:14px;font-weight:700;color:var(--muted)}
 [hidden]{display:none!important}
 .hbtn{display:flex;gap:8px}
 .kilitli .tabs,.kilitli .hbtn{display:none}

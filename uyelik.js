@@ -16,6 +16,7 @@ const UYE = (() => {
     isim: 'Ad ve soyad gerekli.', isim_var: 'Bu ad ve soyadla bir üye zaten var. Ayırmak için ikinci ad ekleyebilirsin.',
     kendin: 'Yönetici hesabı kapatılamaz, silinemez ve süresi sınırlanamaz.', yetki: 'Bu işlem yalnızca yöneticiye açık.',
     uye_yok: 'Bu üye bulunamadı, silinmiş olabilir.', kod: 'Bu kurulum bağlantısı geçersiz ya da daha önce kullanılmış.',
+    davet: 'Bu bağlantı kullanılmış ya da süresi dolmuş. Yöneticinden yeni bağlantı iste.',
     veri: 'Kayıt sunucuya gönderilemedi.', ag: 'Sunucuya ulaşılamadı. İnternetini kontrol edip tekrar dene.',
   };
   const mesaj = h => HATA[h] || HATA.ag;
@@ -91,10 +92,11 @@ const UYE = (() => {
   function basligiAyarla() { $('#btnYonetici').hidden = !oturum?.uye.yonetici; }
   function basla() {
     S = hazirla(oku(veriAnahtari())); esit = oku(esitAnahtari()) || { surum: 0, kirli: true, temel: null };
-    acik = true; kilit(false); basligiAyarla(); yerelYaz(); go('today'); scheduleReminder(); gonder();
+    acik = true; kilit(false); basligiAyarla(); yerelYaz(); go('today'); scheduleReminder(); gonder(); setTimeout(INDIR.basla, 3000);
   }
   function acilis() {
-    const kod = /^#kurulum=([\w-]+)$/.exec(location.hash);
+    const kod = /^#kurulum=([\w-]+)$/.exec(location.hash), davet = /^#davet=(\w+)$/.exec(location.hash);
+    if (davet) { davetEkrani(davet[1]); return; }
     if (kod && !oturum) { kurulumEkrani(kod[1]); return; }
     if (!oturum) { girisEkrani(); return; }
     const h = oturum.engel || (oturum.uye.bitis && oturum.uye.bitis < todayKey() ? 'suresi_doldu' : null);
@@ -132,7 +134,7 @@ const UYE = (() => {
   // ---------- giriş ekranları ----------
   const alan = (id, etiket, ek = '') => `<label class="f" for="${id}">${etiket}<input id="${id}" ${ek}></label>`;
   const sifreAlani = (id, etiket, ek) => `<div class="f2w"><label class="f" for="${id}">${etiket}<input id="${id}" type="password" maxlength="64" ${ek}></label><button type="button" class="goster" data-act="ugoster" data-id="${id}" aria-pressed="false">Göster</button></div>`;
-  const kapak = '<div class="gkapak"><img src="video/overheadPress.jpg" alt=""><div><b>FitPlan</b><span>Programın, takibin ve 3D hareketlerin tek yerde</span></div></div>';
+  const kapak = '<div class="gkapak"><img src="' + ANIM.kapak(ANIM.D.overheadPress) + '" alt=""><div><b>FitPlan</b><span>Programın, takibin ve 3D hareketlerin tek yerde</span></div></div>';
   function form(html, gonderince) {
     kilit(true); $('#view').innerHTML = html;
     $('#gform').addEventListener('submit', async e => {
@@ -165,7 +167,28 @@ const UYE = (() => {
       if ($('#gSifre').value !== $('#gSifre2').value) return 'İki şifre aynı değil.';
       const r = await cagir('fp_ilk_kurulum', { p_kod: kod, p_ad: $('#gAd').value, p_soyad: $('#gSoyad').value, p_sifre: $('#gSifre').value });
       if (r.hata) return mesaj(r.hata);
-      history.replaceState(null, '', location.pathname); girdi(r);
+      adresiTemizle(); girdi(r);
+    });
+  }
+  const adresiTemizle = () => history.replaceState(null, '', location.pathname);
+  // üyeye özel bağlantı: üye şifresini kendisi belirler ve doğrudan girer
+  async function davetEkrani(kod) {
+    if (acik && esit.kirli) await gonder();
+    acik = false; clearTimeout(bekle); closeSheet(); kilit(true);
+    const kal = oturum ? '<button type="button" class="btn block ghost" style="margin-top:8px" data-act="udavetsiz">Vazgeç, hesabımda kal</button>' : '<button type="button" class="btn block ghost" style="margin-top:8px" data-act="udavetsiz">Şifremi biliyorum, giriş yap</button>';
+    $('#view').innerHTML = `${kapak}<div class="gkart"><p class="muted" role="status">Davetin açılıyor…</p></div>`;
+    const r = await cagir('fp_davet_bak', { p_kod: kod });
+    if (r.hata) { $('#view').innerHTML = `${kapak}<div class="gkart"><h2>Bağlantı açılamadı</h2><p class="muted">${mesaj(r.hata)}</p>${r.hata === 'ag' ? '<button class="btn block primary" data-act="udavet">Tekrar dene</button>' : ''}${kal}</div>`; return; }
+    form(`${kapak}<form class="gkart" id="gform"><h2>Hoş geldin ${esc(r.ad)}</h2>
+      <p class="muted" style="margin-top:0">Kendine bir şifre belirle. Sonraki girişlerinde adın, soyadın ve bu şifre yeterli.</p>
+      ${oturum ? `<p class="note">Bu telefonda şu an ${esc(oturum.uye.ad)} ${esc(oturum.uye.soyad)} hesabı açık. Devam edersen ${esc(r.ad)} ${esc(r.soyad)} hesabına geçilir.</p>` : ''}
+      <input type="text" name="username" autocomplete="username" value="${esc(r.ad)} ${esc(r.soyad)}" hidden>
+      ${sifreAlani('gSifre', 'Şifre (en az 6 karakter)', 'autocomplete="new-password" required minlength="6"')}
+      <p class="ghata" id="ghata" role="alert"></p>
+      <button class="btn block primary" type="submit">Şifremi kaydet ve başla</button>${kal}</form>`, async () => {
+      const g = await cagir('fp_davet_kabul', { p_kod: kod, p_sifre: $('#gSifre').value });
+      if (g.hata) return mesaj(g.hata);
+      sessionStorage.removeItem('cardio'); adresiTemizle(); girdi(g);
     });
   }
   function engelEkrani(h) {
@@ -205,6 +228,7 @@ const UYE = (() => {
   }
 
   // ---------- yönetici paneli ----------
+  const WA = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.2-4.1A8 8 0 1 1 8.300 18.900z"/><path d="M9 8.500c0 3.500 3 6.500 6.500 6.500l1-1.600-2.200-1.200-1 .8a5 5 0 0 1-2.300-2.300l.8-1L10.600 7.500z"/></svg>';
   let liste = null, arama = '', suzgec = 'hepsi';
   const kalan = u => u.bitis ? Math.round((fromKey(u.bitis) - fromKey(todayKey())) / 864e5) : null;
   const durum = u => u.yonetici ? ['Yönetici', '#7c2fe0'] : !u.aktif ? ['Kapalı', '#5d5a6b'] : !u.bitis ? ['Süresiz', '#08804f'] : kalan(u) < 0 ? ['Süresi doldu', '#b3261e'] : kalan(u) <= 7 ? [kalan(u) === 0 ? 'Bugün bitiyor' : `${kalan(u)} gün kaldı`, '#b45309'] : ['Aktif', '#08804f'];
@@ -241,12 +265,14 @@ const UYE = (() => {
     openSheet(`<div class="grab"></div><h2>${u ? `${esc(u.ad)} ${esc(u.soyad)}` : 'Yeni üye'}</h2><form id="uform" data-id="${id || ''}" autocomplete="off">
       <div class="grid2">${alan('uAd', 'Ad', `required maxlength="40" autocapitalize="words" autocomplete="off" value="${esc(u?.ad)}"`)}${alan('uSoyad', 'Soyad', `required maxlength="40" autocapitalize="words" autocomplete="off" value="${esc(u?.soyad)}"`)}</div>
       ${yon ? '<p class="note">Bu senin yönetici hesabın. Şifreni Ayarlar bölümünden değiştirebilirsin.</p>' : `
-      <div class="f2w">${alan('uSifre', u ? 'Yeni şifre (değişmeyecekse boş bırak)' : 'Şifre (en az 6 karakter)', `type="text" ${u ? '' : 'required'} minlength="6" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"`)}<button type="button" class="goster" data-act="uuret">Üret</button></div>
+      ${u ? `<button type="button" class="btn block wa" style="margin-bottom:16px" data-act="ubaglanti" data-id="${u.id}">${WA} Giriş bağlantısı gönder</button>` : ''}
       ${alan('uBitis', 'Üyelik bitişi (boşsa süresiz)', `type="date" value="${u?.bitis || ''}"`)}
       <div class="chips" style="margin:-2px 0 14px">${[['1', '+1 ay'], ['3', '+3 ay'], ['6', '+6 ay'], ['12', '+1 yıl'], ['', 'Süresiz']].map(([v, t]) => `<button type="button" class="chip" data-act="usure" data-v="${v}">${t}</button>`).join('')}</div>
       ${u ? `<label class="anahtar"><input type="checkbox" id="uAktif" ${u.aktif ? 'checked' : ''}><span><b>Üyelik açık</b><small>Kapatırsan giremez, programı silinmez.</small></span></label>` : ''}`}
+      ${u && !yon ? `<details class="elle"><summary>Şifreyi elle belirle</summary><div class="f2w">${alan('uSifre', 'Yeni şifre (en az 6 karakter)', 'type="text" minlength="6" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false"')}<button type="button" class="goster" data-act="uuret">Üret</button></div></details>` : ''}
+      ${u ? '' : '<p class="muted small" style="margin-top:0">Ekleyince üyeye özel bir bağlantı oluşur. Üye bağlantıya dokunup şifresini kendisi belirler.</p>'}
       <p class="ghata" id="uhata" role="alert"></p>
-      <div class="grid2"><button type="button" class="btn" data-act="close">Vazgeç</button><button class="btn primary" type="submit">${u ? 'Kaydet' : 'Üyeyi ekle'}</button></div>
+      <div class="grid2"><button type="button" class="btn" data-act="close">Vazgeç</button><button class="btn primary" type="submit">${u ? 'Kaydet' : 'Ekle, bağlantı oluştur'}</button></div>
       ${u && !yon ? `<button type="button" class="btn block danger" style="margin-top:18px" data-act="usil" data-id="${u.id}">Üyeyi sil</button>` : ''}</form>`);
     $('#uform').addEventListener('submit', async e => {
       e.preventDefault(); const d = $('#uform [type=submit]'), sifre = $('#uSifre')?.value || ''; d.disabled = true; $('#uhata').textContent = '';
@@ -254,17 +280,28 @@ const UYE = (() => {
       if (r.hata) { if (yoneticiHatasi(r.hata)) return; d.disabled = false; $('#uhata').textContent = mesaj(r.hata); return; }
       if (yon) { oturum.uye = r.uye; yaz(OTURUM, oturum); }
       listeGetir();
-      if (sifre) bilgiSayfasi(r.uye, sifre, !u); else { closeSheet(); toast('Kaydedildi'); }
+      if (!u) await davetGonder(r.uye, true); else if (sifre) sifreSonrasi(r.uye, sifre); else { closeSheet(); toast('Kaydedildi'); }
     });
   }
-  // şifre yalnızca bu anda görünür; sunucuda okunamaz biçimde saklanır
+  // ---------- WhatsApp'tan gönderme ----------
   let bilgi = '';
-  function bilgiSayfasi(u, sifre, yeni) {
-    bilgi = `FitPlan üyeliğin hazır.\nAdres: ${location.origin}${location.pathname}\nAd: ${u.ad}\nSoyad: ${u.soyad}\nŞifre: ${sifre}${u.bitis ? `\nÜyelik bitişi: ${tarih(u.bitis)}` : ''}`;
-    openSheet(`<div class="grab"></div><h2>${yeni ? 'Üye eklendi' : 'Yeni şifre kaydedildi'}</h2>
-      <div class="ubilgi"><span>Ad</span><b>${esc(u.ad)}</b><span>Soyad</span><b>${esc(u.soyad)}</b><span>Şifre</span><b>${esc(sifre)}</b><span>Bitiş</span><b>${u.bitis ? tarih(u.bitis) : 'Süresiz'}</b></div>
-      <p class="muted small">Şifreyi şimdi üyeye gönder. Bu ekran kapanınca bir daha gösterilmez, unutulursa yenisini verirsin.</p>
-      <button class="btn block primary" data-act="upaylas">${I.share} Bilgileri gönder</button><button class="btn block ghost" style="margin-top:6px" data-act="close">Kapat</button>`);
+  const adres = () => location.origin + location.pathname;
+  function gonderSayfasi(baslik, ozet, not) {
+    openSheet(`<div class="grab"></div><h2>${baslik}</h2>${ozet}<p class="muted small">${not}</p>
+      <a class="btn block wa" href="https://wa.me/?text=${encodeURIComponent(bilgi)}" target="_blank" rel="noopener">${WA} WhatsApp'tan gönder</a>
+      <button class="btn block" style="margin-top:10px" data-act="ukopya">Mesajı kopyala</button><button class="btn block ghost" style="margin-top:6px" data-act="close">Kapat</button>`);
+  }
+  const kisi = u => `<div class="ubilgi"><span>Üye</span><b>${esc(u.ad)} ${esc(u.soyad)}</b><span>Bitiş</span><b>${u.bitis ? tarih(u.bitis) : 'Süresiz'}</b>`;
+  async function davetGonder(u, yeni) {
+    const r = await cagir('fp_davet', { p_oturum: oturum.anahtar, p_id: u.id });
+    if (r.hata) { if (yoneticiHatasi(r.hata)) return; closeSheet(); toast(yeni ? 'Üye eklendi ama bağlantı oluşmadı. Üyeye dokunup tekrar dene.' : mesaj(r.hata)); return; }
+    bilgi = `Merhaba ${u.ad}, FitPlan ${yeni ? 'üyeliğin hazır' : 'giriş bağlantın'}. Bağlantıya dokun, şifreni belirle ve başla:\n${adres()}#davet=${r.kod}\n\nBağlantı sana özel ve 7 gün geçerli. Sonraki girişlerinde adın, soyadın ve belirlediğin şifre yeterli.${u.bitis ? `\nÜyelik bitişi: ${tarih(u.bitis)}` : ''}`;
+    gonderSayfasi(yeni ? 'Üye eklendi' : 'Bağlantı hazır', kisi(u) + '</div>', 'Bağlantı yalnızca bu üye için. 7 gün geçerli ve şifre belirlenince kapanır. Yenisini oluşturursan eskisi geçersiz olur.');
+  }
+  // elle verilen şifre yalnızca bu anda görünür; sunucuda okunamaz biçimde saklanır
+  function sifreSonrasi(u, sifre) {
+    bilgi = `Merhaba ${u.ad}, FitPlan giriş bilgilerin:\n${adres()}\nAd: ${u.ad}\nSoyad: ${u.soyad}\nŞifre: ${sifre}`;
+    gonderSayfasi('Yeni şifre kaydedildi', `${kisi(u)}<span>Şifre</span><b>${esc(sifre)}</b></div>`, 'Bu ekran kapanınca şifre bir daha gösterilmez, unutulursa yenisini verirsin.');
   }
 
   // ---------- düğmeler ----------
@@ -293,15 +330,15 @@ const UYE = (() => {
         if (r.hata) { if (!yoneticiHatasi(r.hata)) { t.disabled = false; $('#uhata').textContent = mesaj(r.hata); } break; }
         closeSheet(); toast('Üye silindi'); listeGetir(); break;
       }
-      case 'upaylas':
-        try { if (navigator.share) { await navigator.share({ text: bilgi }); break; } } catch (e) { if (e.name === 'AbortError') break; }
-        try { await navigator.clipboard.writeText(bilgi); toast('Bilgiler kopyalandı, mesaja yapıştırabilirsin'); } catch (e) { toast('Kopyalanamadı, bilgileri elle yaz'); }
-        break;
+      case 'ubaglanti': { t.disabled = true; await davetGonder(liste.find(x => x.id === t.dataset.id)); break; }
+      case 'ukopya': try { await navigator.clipboard.writeText(bilgi); toast('Mesaj kopyalandı'); } catch (e) { toast('Kopyalanamadı'); } break;
+      case 'udavet': acilis(); break;
+      case 'udavetsiz': adresiTemizle(); acilis(); break;
     }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) yenile(); else if (acik && esit.kirli) { clearTimeout(bekle); gonder(); } });
   window.addEventListener('online', () => yenile(true));
-  window.addEventListener('hashchange', () => { if (!acik) acilis(); });
+  window.addEventListener('hashchange', () => { if (!acik || location.hash.startsWith('#davet=')) acilis(); });
   return { acilis, degisti, tikla, panel, hesapKarti, acikMi: () => acik };
 })();
 UYE.acilis();

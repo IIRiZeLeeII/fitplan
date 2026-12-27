@@ -17,7 +17,7 @@ const ANIM = (() => {
   def('declinePress', { img: pic('declinePress'), name: 'Makinede Alt Göğüs (Decline) Press', muscles: 'Alt göğüs, arka kol',
     steps: ['Makineye otur, tutamaçlar göğsünün alt hizasında olsun.', 'Sırtını pede yasla, tutamaçları kavra.', 'Nefes vererek tutamaçları ileri ve hafif aşağı doğru it.', 'Kontrollü şekilde başlangıca dön.'],
     tips: ['Hareket aşağı doğru bir yay çizer.', 'Ağırlığı düşürmeden yavaş indir.'] });
-  def('pecDeck', { img: pic('pecDeck'), name: 'Pec Deck (Makinede Göğüs Açma)', muscles: 'Göğüs (iç kısım), ön omuz',
+  def('pecDeck', { img: pic('pecDeck'), name: 'Makinede Göğüs Fly (Pec Deck)', muscles: 'Göğüs (iç kısım), ön omuz',
     steps: ['Koltuğu, kolların omuz hizasında olacak şekilde ayarla.', 'Ön kollarını pedlere yasla ya da tutamaçları kavra; sırtın pedde.', 'Nefes vererek kolları önde birleştir, göğsünü sık.', 'Nefes alarak yavaşça aç, göğüste esneme hissedince dur.'],
     tips: ['Kolları çok geriye açıp omzu zorlama.', 'Gücü kollardan değil göğüsten ver.'] });
   def('overheadPress', { name: 'Ayakta Bar ile Overhead Press', muscles: 'Ön ve yan omuz, arka kol',
@@ -122,6 +122,11 @@ const ANIM = (() => {
   }
   const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>';
   const SURUM = '?v=5';                                                        // videolar yenilenince artır
+  // iPhone/Safari mp4'ü, diğerleri daha küçük olan webm'i kullanır; internetsiz kullanım için de yalnızca bu tür iner
+  const MP4 = /^Apple/.test(navigator.vendor || '') || !document.createElement('video').canPlayType('video/webm');
+  const BICIM = MP4 ? ['mp4', 'webm'] : ['webm', 'mp4'];
+  const kapak = d => d.video + '.jpg' + SURUM;
+  const medya = () => Object.values(D).flatMap(d => d.video ? [kucuk(d, 1), kucuk(d, 2), kapak(d), `${d.video}.${BICIM[0]}${SURUM}`] : d.img || []);
   const kucuk = (d, n) => d.video.replace('video/', 'video/k/') + '-' + n + '.jpg' + SURUM;
   // küçük resim: bitiş karesi; "live" ise üzerine gelince/dokununca iki kare sırayla oynar
   const thumb = (d, live) => d && d.video
@@ -133,10 +138,10 @@ const ANIM = (() => {
   // büyük sahne: başlangıç ve bitiş kareleri üst üste, CSS ile sırayla görünür
   const anim = d => d && (d.video || (d.img && d.img.length > 1));
   const stage = d => d.video
-    ? `<video class="vid" autoplay loop muted playsinline preload="auto" poster="${d.video}.jpg${SURUM}"><source src="${d.video}.webm${SURUM}" type="video/webm"><source src="${d.video}.mp4${SURUM}" type="video/mp4"></video><div class="phase"><span class="p3">3D animasyon</span></div>${d.id === 'cardio' ? '' : '<div class="kasl"><span><i class="k1"></i>Çalışan kas</span><span><i class="k2"></i>Yardımcı</span></div>'}`
+    ? `<video class="vid" autoplay loop muted playsinline preload="auto" poster="${kapak(d)}">${BICIM.map(b => `<source src="${d.video}.${b}${SURUM}" type="video/${b}">`).join('')}</video><div class="phase"><span class="p3">3D animasyon</span></div>${d.id === 'cardio' ? '' : '<div class="kasl"><span><i class="k1"></i>Çalışan kas</span><span><i class="k2"></i>Yardımcı</span></div>'}`
     : anim(d)
     ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}: başlangıç pozisyonu"><img src="${d.img[1]}" alt="${d.name}: bitiş pozisyonu" class="f2"></div><div class="phase"><span class="p1">Başlangıç</span><span class="p2">Bitiş</span></div>`
     : d.img ? `<div class="frames"><img src="${d.img[0]}" alt="${d.name}"></div>`
     : `<div class="noimg big">${ICON}<div>Bu hareket için görsel yok</div></div>`;
-  return { D, find, thumb, stage, anim, GROUPS, CREDIT, list: () => Object.values(D) };
+  return { D, MP4, medya, kapak, find, thumb, stage, anim, GROUPS, CREDIT, list: () => Object.values(D) };
 })();
