@@ -1,6 +1,6 @@
 'use strict';
 /* FitPlan — kişisel antrenman, devam takibi, kalori ve rapor uygulaması.
-   Tüm veriler bu cihazda (localStorage) saklanır. */
+   Kayıtlar önce telefona yazılır, uyelik.js bunları üyenin hesabına gönderir. */
 
 // ---------- sabitler ----------
 const DAY_NAMES = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
@@ -8,7 +8,6 @@ const DAY_SHORT = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
 const MONTHS = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
 const ICS_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
 const MET = { strength: 5.0, cardio: 7.0 };
-const STORE_KEY = 'fitplan.v1';
 const TYPE_COLOR = { cardio: '#0e7490', rest: '#4b4a63' };
 const STRENGTH_COLORS = ['#d91a55', '#2456f5', '#08804f', '#c2410c', '#7c2fe0', '#0e7490', '#a3216f'];
 // her kas grubunun kendi rengi (kütüphane, etiketler, hareket sayfası)
@@ -63,19 +62,17 @@ const defaultState = () => ({
   log: {},
   settings: { notify: false, remindTime: '18:00', lastNotified: '' },
 });
-let S = load();
-function load() {
-  try {
-    const raw = localStorage.getItem(STORE_KEY);
-    if (!raw) return defaultState();
-    const d = JSON.parse(raw), def = defaultState();
-    const weeks = d.weeks || [{ days: d.program || def.weeks[0].days }]; // eski tek haftalık kayıtları taşı
-    const out = { ...def, ...d, profile: { ...def.profile, ...d.profile }, settings: { ...def.settings, ...d.settings }, weeks, log: d.log || {} };
-    delete out.program;
-    return out;
-  } catch (e) { return defaultState(); }
+let S = defaultState();
+// kayıtlı veriyi eksiksiz hale getirir (eski tek haftalık kayıtları da taşır)
+function hazirla(d) {
+  const def = defaultState(); if (!d || typeof d !== 'object') d = {};
+  const weeks = Array.isArray(d.weeks) && d.weeks.length ? d.weeks : [{ days: d.program || def.weeks[0].days }];
+  const out = { ...def, ...d, profile: { ...def.profile, ...d.profile }, settings: { ...def.settings, ...d.settings }, weeks, log: d.log || {} };
+  delete out.program;
+  if (!out.rotStart) out.rotStart = keyOf(startOfWeek(new Date()));
+  return out;
 }
-function save() { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
+function save() { UYE.degisti(); }
 
 // ---------- yardımcılar ----------
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -96,7 +93,6 @@ function dayLog(k, create = false) {
   return S.log[k];
 }
 // ---------- haftalık döngü ----------
-if (!S.rotStart) { S.rotStart = keyOf(startOfWeek(new Date())); }
 const weekName = w => `${w + 1}. Hafta`;
 function weekIdx(d) { // bu tarih döngünün kaçıncı haftasına düşüyor
   const n = S.weeks.length; if (n < 2) return 0;
@@ -164,10 +160,11 @@ function go(tab) {
   render(); window.scrollTo(0, 0);
 }
 function render() {
+  if (!UYE.acikMi()) return; // giriş yapılmadan hiçbir ekran çizilmez
   const d = new Date();
   $('#topDate').textContent = `${DAY_NAMES[d.getDay()]}, ${fmtDate(d)}`;
   document.documentElement.style.setProperty('--day', dayColor(d.getDay()));
-  ({ today: renderToday, track: renderTrack, food: renderFood, program: renderProgram, library: renderLibrary, settings: renderSettings }[TAB])($('#view'));
+  ({ today: renderToday, track: renderTrack, food: renderFood, program: renderProgram, library: renderLibrary, settings: renderSettings, admin: UYE.panel }[TAB])($('#view'));
 }
 // Takip sekmesi: takvim + haftalık/aylık rapor
 let trackMode = 'cal';
@@ -653,7 +650,7 @@ function openPicker(onPick, onBack) {
 function renderSettings(v) {
   const p = S.profile, st = S.settings;
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-  v.innerHTML = `<section class="card"><h2>Profil</h2>
+  v.innerHTML = UYE.hesapKarti() + `<section class="card"><h2>Profil</h2>
     <div class="grid2">
       <label class="f">Cinsiyet<select data-prof="sex"><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Erkek</option><option value="f" ${p.sex === 'f' ? 'selected' : ''}>Kadın</option></select></label>
       <label class="f">Yaş<input inputmode="numeric" data-prof="age" value="${p.age}"></label>
@@ -680,7 +677,7 @@ function renderSettings(v) {
     <li><b>Elle giriş:</b> Antrenman sonunda saatin gösterdiği kaloriyi yaz; raporlar bu değeri kullanır.</li></ol>
   </section>
   <section class="card"><h2>Veriler</h2>
-    <p class="muted small" style="margin-top:0">Tüm kayıtlar sadece bu telefonda saklanır. Telefon değiştirirken yedeği indir, yeni telefonda yükle.</p>
+    <p class="muted small" style="margin-top:0">Kayıtların hesabında saklanır; başka telefonda giriş yapınca programın gelir. İstersen ayrıca yedek dosyası da indirebilirsin.</p>
     <div class="grid2"><button class="btn" data-act="export">Yedek indir</button><label class="btn">Yedek yükle<input type="file" accept="application/json" id="importFile" hidden></label></div>
     <button class="btn block danger" style="margin-top:10px" data-act="reset">Programı varsayılana döndür</button>
   </section>  <button class="btn block ghost" data-act="gotab" data-tab="today">‹ Geri</button>`;
@@ -693,7 +690,7 @@ function importData(e) {
   const f = e.target.files[0]; if (!f) return;
   const rd = new FileReader();
   rd.onload = () => {
-    try { const d = JSON.parse(rd.result); if (!d.program || !d.log) throw new Error('format'); S = { ...defaultState(), ...d }; save(); render(); toast('Yedek yüklendi'); }
+    try { const d = JSON.parse(rd.result); if (!(d.weeks || d.program) || !d.log) throw new Error('format'); S = hazirla(d); save(); render(); toast('Yedek yüklendi'); }
     catch (err) { toast('Bu dosya geçerli bir FitPlan yedeği değil'); }
   };
   rd.readAsText(f);
@@ -829,6 +826,7 @@ document.addEventListener('click', async e => {
     case 'ics': download(new Blob([buildICS(+$('#icsAlarm').value)], { type: 'text/calendar' }), 'fitplan-antrenman.ics'); toast('Dosyayı açıp takvimine ekle'); break;
     case 'export': exportData(); break;
     case 'reset': if (confirm('Program varsayılana (tek hafta) dönsün mü? (Geçmiş kayıtlar silinmez)')) { S.weeks = [{ days: JSON.parse(JSON.stringify(DEFAULT_PROGRAM)) }]; progWeek = null; save(); render(); toast('Program sıfırlandı'); } break;
+    default: if (a) UYE.tikla(a, t);
   }
 });
 document.addEventListener('change', e => {
@@ -837,11 +835,11 @@ document.addEventListener('change', e => {
   if (a === 'burned') { const l = dayLog(k, true); l.burned = t.value === '' ? null : num(t.value); save(); render(); }
 });
 $('#btnSettings').addEventListener('click', () => go('settings'));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { scheduleReminder(); if (!$('#sheet').classList.contains('open')) render(); } });
+$('#btnYonetici').addEventListener('click', () => go('admin'));
+document.addEventListener('visibilitychange', () => { if (!document.hidden && UYE.acikMi()) { scheduleReminder(); if (!$('#sheet').classList.contains('open') && TAB !== 'admin' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) render(); } });
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').then(r => { SWREG = r; }).catch(() => {});
   navigator.serviceWorker.ready.then(r => { SWREG = r; });
 }
-render();
-scheduleReminder();
+// açılış uyelik.js içinde: önce giriş denetlenir

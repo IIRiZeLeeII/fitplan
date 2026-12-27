@@ -274,3 +274,28 @@ details summary{cursor:pointer}
 .thumb img[src^="video/"]{object-fit:cover;padding:0}
 body:has(.selbar) .toast{bottom:calc(var(--tabh) + 86px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+/* üyelik: giriş ekranı ve yönetici paneli */
+[hidden]{display:none!important}
+.hbtn{display:flex;gap:8px}
+.kilitli .tabs,.kilitli .hbtn{display:none}
+.gkapak{position:relative;height:230px;border-radius:24px;overflow:hidden;margin-bottom:14px;background:var(--ink)}
+.gkapak img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.gkapak::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,var(--ink) 4%,rgba(23,19,31,.55) 38%,transparent 72%)}
+.gkapak div{position:absolute;left:20px;right:20px;bottom:18px;z-index:1;color:#fff}
+.gkapak b{display:block;font-size:32px;font-weight:850;letter-spacing:-.035em;line-height:1.1}
+.gkapak span{font-size:14.5px;font-weight:600}
+.gkart{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px 18px}
+.ghata{color:var(--bad);font-size:14px;font-weight:650;margin:0 0 12px}.ghata:empty{display:none}
+.f2w{position:relative}.f2w input{padding-right:84px}
+.goster{position:absolute;right:4px;bottom:4px;height:42px;padding:0 13px;border:0;background:none;color:var(--brand);font-weight:750;font-size:14px}
+.bas{width:46px;height:46px;flex:none;border-radius:15px;display:grid;place-items:center;font-weight:800;font-size:16px;text-transform:uppercase;color:var(--c,var(--brand));background:color-mix(in srgb,var(--c,var(--brand)) 13%,white)}
+.uye{display:flex;align-items:center;gap:12px;width:100%;padding:12px;background:var(--card);border:0;border-radius:18px;box-shadow:var(--shadow);text-align:left;color:var(--text)}
+.uye .grow{min-width:0}.uye b{display:block;font-size:15.5px;font-weight:750;overflow-wrap:anywhere}
+.uye small{display:block;font-size:13px;color:var(--muted);line-height:1.4}
+.udurum{flex:none;font-size:12.5px;font-weight:750;padding:5px 10px;border-radius:999px;color:var(--c);background:color-mix(in srgb,var(--c) 11%,white)}
+.anahtar{display:flex;gap:12px;align-items:center;padding:12px;margin-bottom:14px;border-radius:14px;background:var(--bg)}
+.anahtar input{width:24px;height:24px;flex:none;accent-color:var(--ok)}
+.anahtar small{display:block;color:var(--muted);font-size:13px}
+.ubilgi{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;background:var(--bg);border-radius:16px;padding:16px;font-size:15px}
+.ubilgi span{color:var(--muted)}.ubilgi b{overflow-wrap:anywhere;user-select:all}
