@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17131f">
+<meta name="robots" content="noindex">
+<title>FitPlan taşındı</title>
+<link rel="canonical" href="https://fitplantr.github.io/">
+<link rel="manifest" href="/fitplan/manifest.webmanifest">
+<link rel="icon" href="/fitplan/icon-192.png">
+<link rel="apple-touch-icon" href="/fitplan/icon-192.png">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#17131f;color:#fff;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{min-height:100dvh;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;padding:24px 16px calc(env(safe-area-inset-bottom) + 24px);background:linear-gradient(180deg,rgba(23,19,31,.35),rgba(23,19,31,.2) 30%,rgba(23,19,31,.94) 78%),#17131f url(/fitplan/giris.jpg) 50% 18%/cover no-repeat}
+main{width:100%;max-width:440px;background:rgba(23,19,31,.78);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:22px 20px;-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+h1{margin:0 0 6px;font-size:26px;line-height:1.15;letter-spacing:-.02em}
+p{margin:0 0 14px;color:#dcd7e6}
+.adres{display:block;font-size:20px;font-weight:750;color:#fff;margin:0 0 14px;overflow-wrap:anywhere;-webkit-user-select:all;user-select:all}
+.dugme{display:grid;place-items:center;width:100%;min-height:50px;border:0;border-radius:14px;font:inherit;font-weight:750;color:#fff;text-decoration:none;cursor:pointer;background:#d91a55}
+.dugme.ikinci{background:rgba(255,255,255,.14);margin-top:10px}
+.dugme:focus-visible{outline:3px solid #ff9db6;outline-offset:2px}
+ol{margin:16px 0 0;padding-left:22px;color:#dcd7e6}li{margin:4px 0}
+#uyari{color:#ffb3ad;font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>FitPlan yeni adresinde</h1>
+  <p id="durum" role="status">Yeni adrese geçiliyor…</p>
+  <p id="uyari" role="alert" hidden></p>
+  <div id="kart" hidden>
+    <span class="adres">fitplantr.github.io</span>
+    <a class="dugme" id="git" href="https://fitplantr.github.io/" target="_blank" rel="noopener">Yeni adresi aç</a>
+    <button class="dugme ikinci" id="kopya" type="button">Adresi kopyala</button>
+    <ol>
+      <li>Yeni adresi Chrome’da ya da Safari’de aç.</li>
+      <li>Tarayıcı menüsünden “Ana ekrana ekle”yi seç.</li>
+      <li>Adın, soyadın ve şifrenle bir kez giriş yap. Programın ve kayıtların hesabında duruyor.</li>
+      <li>Bu eski simgeyi telefonundan sil.</li>
+    </ol>
+  </div>
+  <noscript><a class="dugme" href="https://fitplantr.github.io/">Yeni adresi aç</a></noscript>
+</main>
+<script>
+'use strict';
+const YENI = 'https://fitplantr.github.io/', $ = s => document.querySelector(s);
+const SUNUCU = 'https://adochktxdckvuffrwhhf.supabase.co', ANAHTAR = 'sb_publishable_P_ZR1_VSOtfBTYZqHmFdZg_zWpfdbTe'; // herkese açık anahtar
+const oku = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const ayni = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// uygulamadakiyle aynı birleştirme: bu telefonda değişen yerler bizden, kalanı sunucudan
+function sec(t, y, u) { const c = { ...u }; for (const k of new Set([...Object.keys(t || {}), ...Object.keys(y || {})])) if (!ayni(t?.[k], y?.[k])) { if (y?.[k] === undefined) delete c[k]; else c[k] = y[k]; } return c; }
+async function kaydet(oturum, veri, surum) {
+  const kes = new AbortController(), sure = setTimeout(() => kes.abort(), 15000);
+  try {
+    const r = await fetch(SUNUCU + '/rest/v1/rpc/fp_kaydet', { method: 'POST', signal: kes.signal, headers: { apikey: ANAHTAR, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_oturum: oturum, p_veri: veri, p_surum: surum }) });
+    return r.ok ? await r.json() : { hata: 'ag' };
+  } catch (e) { return { hata: 'ag' }; } finally { clearTimeout(sure); }
+}
+// bu telefonda kalmış, sunucuya gitmemiş değişiklik varsa gönder; dönüş: her şey sunucuda mı
+async function bekleyeniGonder() {
+  const o = oku('fitplan.oturum'); if (!o?.uye?.id) return true;
+  const ea = 'fitplan.esit.' + o.uye.id, va = 'fitplan.v1.' + o.uye.id;
+  let esit = oku(ea), veri = oku(va); if (!esit?.kirli || !veri) return true;
+  for (let i = 0; i < 5; i++) {
+    const r = await kaydet(o.anahtar, veri, esit.surum);
+    if (r.cakisma) { const uzak = r.veri || {}, c = sec(esit.temel, veri, uzak); c.log = sec(esit.temel?.log, veri.log, uzak.log); veri = c; esit = { surum: r.surum, kirli: true, temel: uzak }; }
+    else if (r.hata) return false;
+    else esit = { surum: r.surum, kirli: false, temel: veri };
+    localStorage.setItem(va, JSON.stringify(veri)); localStorage.setItem(ea, JSON.stringify(esit));
+    if (!esit.kirli) return true;
+  }
+  return false;
+}
+const kurulu = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+async function basla() {
+  const hedef = YENI + location.search + location.hash; // davet bağlantısı aynen taşınır
+  $('#git').href = hedef; $('#uyari').hidden = true;
+  const tamam = await bekleyeniGonder();
+  // tarayıcıda ya da davet bağlantısında doğrudan geç; ana ekrandaki eski uygulamada ne yapılacağını anlat
+  if (tamam && (!kurulu || /^#(davet|kurulum)=/.test(location.hash))) { location.replace(hedef); return; }
+  $('#durum').textContent = 'Uygulama taşındı. Bu eski simge artık kullanılmıyor.'; $('#kart').hidden = false;
+  if (!tamam) { $('#uyari').textContent = 'Bu telefondaki son değişikliklerin sunucuya gönderilemedi. İnternetin varken bu sayfayı yeniden aç, sonra yeni adrese geç.'; $('#uyari').hidden = false; }
+}
+$('#kopya').addEventListener('click', async e => { try { await navigator.clipboard.writeText(YENI); e.target.textContent = 'Kopyalandı'; } catch (h) { e.target.textContent = 'Adrese basılı tutup kopyala'; } });
+addEventListener('online', basla); addEventListener('hashchange', basla);
+navigator.serviceWorker?.register("/fitplan/sw.js").catch(() => {});
+basla();
+</script>
+</body>
+</html>
